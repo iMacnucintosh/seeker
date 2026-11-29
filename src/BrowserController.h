@@ -29,6 +29,8 @@ class BrowserController : public QObject {
     Q_PROPERTY(bool showFolderPreviews READ showFolderPreviews WRITE setShowFolderPreviews NOTIFY showFolderPreviewsChanged)
     Q_PROPERTY(int folderPreviewsRevision READ folderPreviewsRevision NOTIFY folderPreviewsChanged)
     Q_PROPERTY(bool showUpButton READ showUpButton WRITE setShowUpButton NOTIFY showUpButtonChanged)
+    /// The computer's own disk volumes in the sidebar, under the connected devices (off by default)
+    Q_PROPERTY(bool showDiskVolumes READ showDiskVolumes WRITE setShowDiskVolumes NOTIFY showDiskVolumesChanged)
     Q_PROPERTY(bool showRefreshButton READ showRefreshButton WRITE setShowRefreshButton NOTIFY showRefreshButtonChanged)
     Q_PROPERTY(bool showNewFolderButton READ showNewFolderButton WRITE setShowNewFolderButton NOTIFY showNewFolderButtonChanged)
     /// System sounds for archive done / errors / trash emptied (on by default).
@@ -73,6 +75,8 @@ public:
     int folderPreviewsRevision() const { return m_folderPreviewsRevision; }
     bool showUpButton() const { return m_showUpButton; }
     void setShowUpButton(bool show);
+    bool showDiskVolumes() const { return m_showDiskVolumes; }
+    void setShowDiskVolumes(bool show);
     bool showRefreshButton() const { return m_showRefreshButton; }
     void setShowRefreshButton(bool show);
     bool showNewFolderButton() const { return m_showNewFolderButton; }
@@ -164,6 +168,7 @@ signals:
     void showFolderPreviewsChanged();
     void folderPreviewsChanged();
     void showUpButtonChanged();
+    void showDiskVolumesChanged();
     void showRefreshButtonChanged();
     void showNewFolderButtonChanged();
     void soundsEnabledChanged();
@@ -237,6 +242,7 @@ private:
     bool m_showImagePreviews = true;
     bool m_showFolderPreviews = false;
     bool m_showUpButton = false;
+    bool m_showDiskVolumes = false;
     bool m_showRefreshButton = false;
     bool m_showNewFolderButton = true;
     bool m_soundsEnabled = true;

@@ -8,6 +8,7 @@
 #include "OpenWithController.h"
 #include "PropertiesController.h"
 #include "QuickLookController.h"
+#include "Devices.h"
 #include "Theme.h"
 #include "ThemeIconProvider.h"
 #include "ThumbnailProvider.h"
@@ -175,6 +176,7 @@ int main(int argc, char *argv[]) {
     browser.setTheme(&theme);
     PropertiesController properties;
     QuickLookController quickLook;
+    Devices devices;
     OpenWithController openWith;
     browser.setOpenWith(&openWith);
 
@@ -220,6 +222,7 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty(QStringLiteral("Properties"), &properties);
     engine.rootContext()->setContextProperty(QStringLiteral("OpenWith"), &openWith);
     engine.rootContext()->setContextProperty(QStringLiteral("QuickLook"), &quickLook);
+    engine.rootContext()->setContextProperty(QStringLiteral("Devices"), &devices);
     // Development: with SEEKER_SHOT, SEEKER_SHOT_OPEN names a dialog to open before the screenshot (Main.qml)
     engine.rootContext()->setContextProperty(QStringLiteral("DevShotOpen"), qEnvironmentVariable("SEEKER_SHOT_OPEN"));
     engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));

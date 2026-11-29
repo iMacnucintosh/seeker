@@ -394,6 +394,13 @@ ApplicationWindow {
                         onValueEdited: (v) => Browser.iconSizeStep = v
                     }
                     BloomMenu.MenuRow {
+                        icon: "hard_drive"
+                        label: qsTr("Disk volumes")
+                        checkable: true
+                        checked: Browser.showDiskVolumes
+                        onClicked: Browser.showDiskVolumes = !Browser.showDiskVolumes
+                    }
+                    BloomMenu.MenuRow {
                         icon: "arrow_upward"
                         label: qsTr("Up button")
                         checkable: true
@@ -442,8 +449,17 @@ ApplicationWindow {
                 PlacesRail {
                     anchors.fill: parent
                     model: Browser.places
+                    // The computer's own volumes only when turned on in the menu
+                    devices: Devices.devices.filter(d => !d.internal || Browser.showDiskVolumes)
                     onPlaceActivated: (path) => win.softNavigate(() => Browser.navigate(path))
                     onPlaceContextRequested: (path, gX, gY) => win.showPlaceContext(path, gX, gY)
+                    onDeviceActivated: (id) => Devices.open(id)
+                    onDeviceEjectRequested: (id) => {
+                        // Leave it first: a folder open on it would keep it busy
+                        if (Devices.deviceAt(Browser.currentPath) === id)
+                            win.softNavigate(() => Browser.navigate(Browser.places[0].path))
+                        Devices.eject(id)
+                    }
                 }
             }
 
@@ -1373,6 +1389,18 @@ ApplicationWindow {
     ProgressStrip {
         busy: Archive.busy
         progress: Archive.progress
+    }
+    Connections {
+        target: Devices
+        function onOpened(path) {
+            win.softNavigate(() => Browser.navigate(path))
+        }
+        function onErrorOccurred(message) {
+            taskToast.show(message, true)
+        }
+        function onEjected(label) {
+            taskToast.show(qsTr("%1 can be removed now").arg(label), false)
+        }
     }
     Connections {
         target: Archive

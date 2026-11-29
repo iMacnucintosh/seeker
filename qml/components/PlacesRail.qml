@@ -8,9 +8,13 @@ import QtQuick.Layouts
 Item {
     id: root
     property var model: []
+    /// Connected devices (and disk volumes when shown): Devices.devices, already filtered
+    property var devices: []
     property bool pinDropHover: false
     signal placeActivated(string path)
     signal placeContextRequested(string path, real gX, real gY)
+    signal deviceActivated(string id)
+    signal deviceEjectRequested(string id)
 
     implicitWidth: 240
     clip: true
@@ -61,10 +65,19 @@ Item {
         property real targetY: 0
         property real targetH: 44
 
+        // The rows of both lists: places, then devices
+        function rows() {
+            const out = []
+            for (let i = 0; i < placesRep.count; ++i)
+                out.push(placesRep.itemAt(i))
+            for (let i = 0; i < devicesRep.count; ++i)
+                out.push(devicesRep.itemAt(i))
+            return out
+        }
+
         function syncActive() {
             let found = null
-            for (let i = 0; i < placesRep.count; ++i) {
-                const it = placesRep.itemAt(i)
+            for (const it of rows()) {
                 if (it && it.active) {
                     found = it
                     break
@@ -72,15 +85,14 @@ Item {
             }
             activeItem = found
             if (found) {
-                targetY = found.y - flick.contentY
+                targetY = found.mapToItem(placesCol, 0, 0).y - flick.contentY
                 targetH = found.height
             }
         }
 
         function syncHover() {
             let found = null
-            for (let i = 0; i < placesRep.count; ++i) {
-                const it = placesRep.itemAt(i)
+            for (const it of rows()) {
                 if (it && it.hovered && !it.active) {
                     found = it
                     break
@@ -88,7 +100,7 @@ Item {
             }
             hoverItem = found
             if (found) {
-                hoverPill.y = found.y - flick.contentY
+                hoverPill.y = found.mapToItem(placesCol, 0, 0).y - flick.contentY
                 hoverPill.height = found.height
             }
         }
@@ -182,6 +194,45 @@ Item {
                         }
                     }
                 }
+
+                // Connected devices (and the disk volumes, when shown)
+                StyledText {
+                    visible: root.devices.length > 0
+                    width: placesCol.width
+                    leftPadding: 16
+                    topPadding: 14
+                    bottomPadding: 6
+                    text: qsTr("Devices")
+                    color: Theme.onSurfaceVariant
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                    font.letterSpacing: 0.4
+                }
+
+                Repeater {
+                    id: devicesRep
+                    model: root.devices
+
+                    delegate: SidePlace {
+                        required property var modelData
+                        width: placesCol.width
+                        symbol: modelData.symbol ?? "hard_drive"
+                        label: modelData.label ?? ""
+                        path: modelData.path ?? ""
+                        active: !!modelData.path && Browser.currentPath === modelData.path
+                        // Not mounted: dimmer, until a click mounts it
+                        opacity: modelData.mounted ? 1 : 0.72
+                        trailingIcon: modelData.canEject ? "eject" : ""
+                        onClicked: root.deviceActivated(modelData.id)
+                        onTrailingClicked: root.deviceEjectRequested(modelData.id)
+                        onActiveChanged: listHost.syncActive()
+                        onHoveredChanged: listHost.syncHover()
+                        Component.onCompleted: {
+                            if (active)
+                                listHost.syncActive()
+                        }
+                    }
+                }
             }
         }
 
@@ -191,6 +242,13 @@ Item {
                 Qt.callLater(listHost.syncActive)
             }
             function onPlacesChanged() {
+                Qt.callLater(listHost.syncActive)
+            }
+        }
+
+        Connections {
+            target: Devices
+            function onDevicesChanged() {
                 Qt.callLater(listHost.syncActive)
             }
         }
