@@ -120,6 +120,38 @@ QColor Theme::layer(const QColor &c, int layer) const {
     return out;
 }
 
+// Opaque: the frame is surfaceContainer and the card the tone furthest from it on the other side (white in light
+// mode, the surface in dark mode); the fields sit one step above the frame. Translucent, the same contrast with tones
+// further apart, since the alpha lets the window show through and flattens the step: in dark mode the frame is the
+// window itself and the card a clearly lighter layer; in light mode a near-white surface cannot get lighter, so the
+// frame is a shaded layer and the card a white one over it.
+static QColor withAlphaF(QColor c, qreal a) {
+    c.setAlphaF(qBound(0.0, a, 1.0));
+    return c;
+}
+
+QColor Theme::chrome() const {
+    if (!m_transparencyEnabled)
+        return color("surfaceContainer", "surface");
+    if (m_mode != QLatin1String("light"))
+        return Qt::transparent;
+    return withAlphaF(color("surfaceDim", "surfaceContainerHighest"), 0.5);
+}
+
+QColor Theme::panel() const {
+    const bool light = m_mode == QLatin1String("light");
+    if (!m_transparencyEnabled)
+        return light ? color("surfaceContainerLowest", "surface") : color("surface");
+    return light ? withAlphaF(color("surfaceContainerLowest", "surface"), 0.65)
+                 : withAlphaF(color("surfaceContainerHighest", "surfaceContainerHigh"), 0.5);
+}
+
+QColor Theme::field() const {
+    if (!m_transparencyEnabled)
+        return color("surfaceContainerHighest", "surfaceContainerHigh");
+    return panel();
+}
+
 void Theme::applyDefaults() {
     m_mode = QStringLiteral("dark");
     m_transparencyEnabled = false;

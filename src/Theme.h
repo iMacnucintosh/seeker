@@ -15,8 +15,12 @@ class Theme : public QObject {
     Q_PROPERTY(QColor surfaceContainerHigh READ surfaceContainerHigh NOTIFY changed)
     /// Floating panels (dialogs, menus, toasts, suggestion lists) must not let the content behind show
     /// through: these are surfaceContainerHigh/Highest without the transparency alpha.
-    /// The page surface when it sits on top of other translucent layers (the file area): layer 1.
+    /// The window's frame (sidebar, toolbar, the mat around the files), the files card on it and the fields on the
+    /// frame (path bar, view switch). Material You's pane pattern: the card always stands apart from the frame, with
+    /// or without transparency and in light or dark mode.
+    Q_PROPERTY(QColor chrome READ chrome NOTIFY changed)
     Q_PROPERTY(QColor panel READ panel NOTIFY changed)
+    Q_PROPERTY(QColor field READ field NOTIFY changed)
     Q_PROPERTY(QColor popup READ popup NOTIFY changed)
     Q_PROPERTY(QColor popupHighest READ popupHighest NOTIFY changed)
     Q_PROPERTY(QColor surfaceContainerHighest READ surfaceContainerHighest NOTIFY changed)
@@ -53,7 +57,9 @@ public:
 
     QColor background() const { return withAlpha(color("background", "surface")); }
     QColor surface() const { return withAlpha(color("surface")); } // layer 0
-    QColor panel() const { return layer(color("surface"), 1); }
+    QColor chrome() const;
+    QColor panel() const;
+    QColor field() const;
     QColor surfaceContainer() const { return layer(color("surfaceContainer", "surface"), 1); }
     QColor popup() const { QColor c = color("surfaceContainerHigh", "surfaceContainer"); c.setAlpha(255); return c; }
     QColor popupHighest() const { QColor c = color("surfaceContainerHighest", "surfaceContainerHigh"); c.setAlpha(255); return c; }

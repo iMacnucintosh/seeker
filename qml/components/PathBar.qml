@@ -12,7 +12,7 @@ Rectangle {
     implicitHeight: barHeight
     height: barHeight
     radius: barHeight / 2
-    color: editing ? Theme.surfaceContainerHighest : Theme.surfaceContainerLowest
+    color: editing ? Theme.popupHighest : Theme.field
     clip: true
     border.width: editing ? 1 : 0
     border.color: Theme.outlineVariant
