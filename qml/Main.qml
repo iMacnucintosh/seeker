@@ -266,172 +266,6 @@ ApplicationWindow {
         anchors.fill: parent
         spacing: 0
 
-        Rectangle {
-            id: toolbar
-            Layout.fillWidth: true
-            Layout.preferredHeight: 64
-            color: Theme.surfaceContainer
-            z: 30
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.rightMargin: 12
-                spacing: 0
-
-                // Same width as the sidebar → PathBar always meets the favorites/content edge.
-                Item {
-                    id: navCluster
-                    Layout.preferredWidth: win.sidebarWidth
-                    Layout.minimumWidth: win.sidebarWidth
-                    Layout.maximumWidth: win.sidebarWidth
-                    Layout.fillHeight: true
-
-                    Row {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 4
-
-                        IconButton {
-                            icon: "arrow_back"
-                            enabled: Browser.canGoBack
-                            onClicked: win.softNavigate(() => Browser.goBack())
-                        }
-                        IconButton {
-                            icon: "arrow_forward"
-                            enabled: Browser.canGoForward
-                            onClicked: win.softNavigate(() => Browser.goForward())
-                        }
-                        IconButton {
-                            visible: Browser.showUpButton
-                            icon: "arrow_upward"
-                            onClicked: win.softNavigate(() => Browser.goUp())
-                        }
-                    }
-
-                    IconButton {
-                        visible: Browser.showNewFolderButton
-                        anchors.right: parent.right
-                        anchors.rightMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        icon: "create_new_folder"
-                        onClicked: win.beginCreateFolder()
-                    }
-                }
-
-                PathBar {
-                    id: pathBar
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 40
-                    Layout.leftMargin: 8
-                    Layout.rightMargin: 8
-                    barHeight: 40
-                    onHistoryStepRequested: (dir) => {
-                        if (dir < 0 && Browser.canGoBack)
-                            win.softNavigate(() => Browser.goBack())
-                        else if (dir > 0 && Browser.canGoForward)
-                            win.softNavigate(() => Browser.goForward())
-                    }
-                }
-
-                ViewModeSplit {
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.preferredHeight: 40
-                    Layout.leftMargin: 4
-                }
-
-                BloomMenu {
-                    id: moreMenu
-                    Layout.preferredWidth: 40
-                    Layout.preferredHeight: 40
-                    Layout.maximumHeight: 40
-                    Layout.leftMargin: 4
-                    Layout.alignment: Qt.AlignVCenter
-
-                    BloomMenu.MenuRow {
-                        icon: "undo"
-                        label: qsTr("Undo")
-                        enabled: Browser.canUndo
-                        onClicked: Browser.undo()
-                    }
-                    BloomMenu.MenuRow {
-                        icon: "select_all"
-                        label: qsTr("Select all")
-                        onClicked: Browser.selectAll()
-                    }
-                    BloomMenu.MenuRow {
-                        icon: "create_new_folder"
-                        label: qsTr("New folder")
-                        onClicked: win.beginCreateFolder()
-                    }
-                    BloomMenu.MenuRow {
-                        icon: Browser.model.showHidden ? "visibility" : "visibility_off"
-                        label: qsTr("Show hidden files")
-                        checkable: true
-                        checked: Browser.model.showHidden
-                        onClicked: Browser.model.showHidden = !Browser.model.showHidden
-                    }
-                    BloomMenu.MenuRow {
-                        icon: "image"
-                        label: qsTr("Preview")
-                        checkable: true
-                        checked: Browser.showImagePreviews
-                        onClicked: Browser.showImagePreviews = !Browser.showImagePreviews
-                    }
-                    BloomMenu.MenuRow {
-                        icon: "folder_copy"
-                        label: qsTr("Folder previews")
-                        checkable: true
-                        checked: Browser.showFolderPreviews
-                        onClicked: Browser.showFolderPreviews = !Browser.showFolderPreviews
-                    }
-                    BloomMenu.MenuSlider {
-                        icon: "photo_size_select_large"
-                        label: qsTr("Size")
-                        from: 0
-                        to: 4
-                        value: Browser.iconSizeStep
-                        onValueEdited: (v) => Browser.iconSizeStep = v
-                    }
-                    BloomMenu.MenuRow {
-                        icon: "hard_drive"
-                        label: qsTr("Disk volumes")
-                        checkable: true
-                        checked: Browser.showDiskVolumes
-                        onClicked: Browser.showDiskVolumes = !Browser.showDiskVolumes
-                    }
-                    BloomMenu.MenuRow {
-                        icon: "arrow_upward"
-                        label: qsTr("Up button")
-                        checkable: true
-                        checked: Browser.showUpButton
-                        onClicked: Browser.showUpButton = !Browser.showUpButton
-                    }
-                    BloomMenu.MenuRow {
-                        icon: "refresh"
-                        label: qsTr("Refresh button")
-                        checkable: true
-                        checked: Browser.showRefreshButton
-                        onClicked: Browser.showRefreshButton = !Browser.showRefreshButton
-                    }
-                    BloomMenu.MenuRow {
-                        icon: "create_new_folder"
-                        label: qsTr("New folder button")
-                        checkable: true
-                        checked: Browser.showNewFolderButton
-                        onClicked: Browser.showNewFolderButton = !Browser.showNewFolderButton
-                    }
-                    BloomMenu.MenuRow {
-                        icon: "volume_up"
-                        label: qsTr("Sounds")
-                        checkable: true
-                        checked: Browser.soundsEnabled
-                        onClicked: Browser.soundsEnabled = !Browser.soundsEnabled
-                    }
-                }
-            }
-        }
-
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -443,7 +277,9 @@ ApplicationWindow {
                 Layout.minimumWidth: win.sidebarNavMinWidth
                 Layout.maximumWidth: 480
                 Layout.fillHeight: true
-                color: Theme.surfaceContainerLow
+                // On the same surface as the toolbar and the frame: one window, with the files card as the only
+                // raised piece (a panel of its own made the sidebar look like a separate container)
+                color: Theme.chrome
                 clip: true
 
                 PlacesRail {
@@ -511,624 +347,431 @@ ApplicationWindow {
                 }
             }
 
-            // Mat matches the sidebar so the files pane can float as a rounded card.
-            Item {
+            // The content: its toolbar (navigation, path, view, menu) over the files
+            ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-
-                // Frame around the card. When translucent the window itself is the frame: one more layer here
-                // would stack up to an almost opaque window.
-                Rectangle {
-                    anchors.fill: parent
-                    color: Theme.transparencyEnabled ? "transparent" : Theme.surfaceContainerLow
-                }
+                spacing: 0
 
                 Rectangle {
-                    id: contentPane
-                    anchors.fill: parent
-                    anchors.margins: 12
-                    anchors.leftMargin: 8
-                    radius: 10 // match Hyprland decoration.rounding
-                    color: Theme.panel
-                    clip: true
-                    focus: true
-                    activeFocusOnTab: true
-
-                    // Single DropArea for the view: Grid/List delegate DropAreas often
-                    // never see internal Drag.Automatic events, so resolve the folder
-                    // under the cursor here and drive cell dropHover from dropTargetPath.
-                    DropArea {
-                        id: paneDrop
-                        anchors.fill: parent
-                        z: 0
-                        keys: ["text/uri-list"]
-                        onEntered: (drag) => {
-                            drag.accept(Qt.MoveAction | Qt.CopyAction)
-                            win.dropTargetPath = win.folderUnderPoint(paneDrop, drag.x, drag.y)
-                        }
-                        onPositionChanged: (drag) => {
-                            win.dropTargetPath = win.folderUnderPoint(paneDrop, drag.x, drag.y)
-                        }
-                        onExited: win.dropTargetPath = ""
-                        onDropped: (drop) => {
-                            const dest = win.dropTargetPath.length ? win.dropTargetPath : Browser.currentPath
-                            win.dropTargetPath = ""
-                            win.acceptDropUrls(drop, dest)
-                        }
-                    }
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: contentPane.radius
-                        color: Theme.primaryContainer
-                        opacity: paneDrop.containsDrag && !win.dropTargetPath.length ? 0.12 : 0
-                        z: 0
-                        Behavior on opacity { NumberAnimation { duration: 100 } }
-                    }
-
-                // macOS-style trash strip — only while browsing the trash folder.
-                Rectangle {
-                    id: trashBanner
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    height: Browser.inTrash ? 44 : 0
-                    visible: height > 0
-                    z: 2
-                    color: Theme.surfaceContainerHigh
-                    topLeftRadius: contentPane.radius
-                    topRightRadius: contentPane.radius
-                    clip: true
-
-                    Behavior on height {
-                        NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
-                    }
-
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        height: 1
-                        color: Theme.outlineVariant
-                        opacity: 0.55
-                    }
+                    id: toolbar
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 64
+                    // Over the content only: the sidebar runs the full height beside it, on the same frame
+                    color: Theme.chrome
+                    z: 30
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 16
                         anchors.rightMargin: 12
-                        spacing: 12
-
-                        MaterialIcon {
-                            Layout.alignment: Qt.AlignVCenter
-                            icon: "delete"
-                            size: 20
-                            fill: 0
-                            colour: Theme.onSurfaceVariant
-                        }
-                        StyledText {
-                            Layout.fillWidth: true
-                            Layout.alignment: Qt.AlignVCenter
-                            text: {
-                                if (Browser.trashIsEmpty)
-                                    return qsTr("The trash is empty")
-                                const n = Browser.trashCount
-                                const items = n === 1 ? qsTr("1 item") : qsTr("%1 items").arg(n)
-                                const size = Browser.trashStatsBusy && Browser.trashSize === 0
-                                    ? qsTr("working out the size…") : Browser.formatSize(Browser.trashSize)
-                                return qsTr("%1 · %2 · they will be deleted permanently").arg(items).arg(size)
-                            }
-                            color: Theme.onSurfaceVariant
-                            font.pixelSize: 13
-                            elide: Text.ElideRight
-                        }
-                        Rectangle {
-                            Layout.alignment: Qt.AlignVCenter
-                            Layout.preferredHeight: 32
-                            Layout.preferredWidth: emptyLabel.implicitWidth + 28
-                            radius: 16
-                            color: emptyMa.containsMouse ? Theme.error : Qt.alpha(Theme.error, 0.85)
-                            opacity: Browser.trashIsEmpty ? 0.38 : 1
-                            Behavior on color { ColorAnimation { duration: 80 } }
-
-                            StyledText {
-                                id: emptyLabel
-                                anchors.centerIn: parent
-                                text: qsTr("Empty trash")
-                                color: Theme.onError
-                                font.pixelSize: 13
-                                font.weight: Font.Medium
-                            }
-                            MouseArea {
-                                id: emptyMa
-                                anchors.fill: parent
-                                enabled: !Browser.trashIsEmpty
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: emptyTrashDialog.open = true
-                            }
-                        }
-                    }
-                }
-
-                Item {
-                    id: viewLayer
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: trashBanner.bottom
-                    anchors.bottom: parent.bottom
-                    z: 1
-                    transformOrigin: Item.Center
-
-                    SequentialAnimation {
-                        id: diveOutAnim
-                        ParallelAnimation {
-                            NumberAnimation {
-                                target: viewLayer
-                                property: "opacity"
-                                to: 0
-                                duration: 130
-                                easing.type: Easing.InCubic
-                            }
-                            NumberAnimation {
-                                target: viewLayer
-                                property: "scale"
-                                to: 1.07
-                                duration: 150
-                                easing.type: Easing.InCubic
-                            }
-                        }
-                        ScriptAction {
-                            script: {
-                                win.suppressViewAnim = true
-                                Browser.openPath(win.pendingNavPath)
-                                win.suppressViewAnim = false
-                                viewLayer.scale = 0.93
-                                diveInAnim.restart()
-                            }
-                        }
-                    }
-                    ParallelAnimation {
-                        id: diveInAnim
-                        NumberAnimation {
-                            target: viewLayer
-                            property: "opacity"
-                            to: 1
-                            duration: 200
-                            easing.type: Easing.OutCubic
-                        }
-                        NumberAnimation {
-                            target: viewLayer
-                            property: "scale"
-                            to: 1
-                            duration: 240
-                            easing.type: Easing.OutBack
-                            easing.overshoot: 1.2
-                        }
-                        onFinished: win.navBusy = false
-                    }
-                    SequentialAnimation {
-                        id: softOutAnim
-                        ParallelAnimation {
-                            NumberAnimation {
-                                target: viewLayer
-                                property: "opacity"
-                                to: 0
-                                duration: 100
-                                easing.type: Easing.InCubic
-                            }
-                            NumberAnimation {
-                                target: viewLayer
-                                property: "scale"
-                                to: 0.97
-                                duration: 100
-                                easing.type: Easing.InCubic
-                            }
-                        }
-                        ScriptAction {
-                            script: {
-                                win.suppressViewAnim = true
-                                if (typeof win.pendingSoftNav === "function")
-                                    win.pendingSoftNav()
-                                win.pendingSoftNav = null
-                                win.suppressViewAnim = false
-                                viewLayer.scale = 1.03
-                                softInAnim.restart()
-                            }
-                        }
-                    }
-                    ParallelAnimation {
-                        id: softInAnim
-                        NumberAnimation {
-                            target: viewLayer
-                            property: "opacity"
-                            to: 1
-                            duration: 160
-                            easing.type: Easing.OutCubic
-                        }
-                        NumberAnimation {
-                            target: viewLayer
-                            property: "scale"
-                            to: 1
-                            duration: 180
-                            easing.type: Easing.OutCubic
-                        }
-                        onFinished: win.navBusy = false
-                    }
-
-                    ListView {
-                        id: list
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        visible: Browser.viewMode === "list"
-                        clip: true
-                        model: Browser.model
-                        spacing: 2
-                        boundsBehavior: Flickable.StopAtBounds
-                        interactive: !listMarquee.selecting
-
-                        TapHandler {
-                            acceptedButtons: Qt.RightButton
-                            onTapped: (eventPoint) => {
-                                const g = list.mapToGlobal(eventPoint.position.x, eventPoint.position.y)
-                                win.showEmptyContext(g.x, g.y)
-                            }
-                        }
-
-                        // Empty-area marquee: press on a row → mouse.accepted=false so FileRow gets it.
-                        MouseArea {
-                            id: listMarquee
-                            anchors.fill: parent
-                            acceptedButtons: Qt.LeftButton
-                            preventStealing: selecting
-                            z: 1
-
-                            property real ox: 0
-                            property real oy: 0
-                            property real cx: 0
-                            property real cy: 0
-                            property bool selecting: false
-                            property bool additive: false
-                            property bool owned: false
-                            property var basePaths: []
-
-                            function syncSelection() {
-                                const mx = Math.min(ox, cx)
-                                const my = Math.min(oy, cy)
-                                const mw = Math.abs(cx - ox)
-                                const mh = Math.abs(cy - oy)
-                                win.applyMarqueeSelection(list, mx, my, mw, mh, basePaths)
-                            }
-
-                            Rectangle {
-                                visible: listMarquee.selecting
-                                x: Math.min(listMarquee.ox, listMarquee.cx)
-                                y: Math.min(listMarquee.oy, listMarquee.cy)
-                                width: Math.abs(listMarquee.cx - listMarquee.ox)
-                                height: Math.abs(listMarquee.cy - listMarquee.oy)
-                                color: Qt.alpha(Theme.primary, 0.18)
-                                border.width: 1
-                                border.color: Qt.alpha(Theme.primary, 0.55)
-                                radius: 4
-                                z: 10
-                            }
-
-                            onPressed: (mouse) => {
-                                const p = list.contentItem.mapFromItem(listMarquee, mouse.x, mouse.y)
-                                if (list.itemAt(p.x, p.y)) {
-                                    owned = false
-                                    mouse.accepted = false
-                                    return
-                                }
-                                owned = true
-                                selecting = false
-                                additive = !!(mouse.modifiers & Qt.ControlModifier)
-                                basePaths = additive ? Browser.selectedPaths.slice() : []
-                                ox = cx = mouse.x
-                                oy = cy = mouse.y
-                            }
-                            onPositionChanged: (mouse) => {
-                                if (!owned || !pressed)
-                                    return
-                                cx = mouse.x
-                                cy = mouse.y
-                                const dx = cx - ox
-                                const dy = cy - oy
-                                if (!selecting && (dx * dx + dy * dy) >= 16)
-                                    selecting = true
-                                if (selecting)
-                                    syncSelection()
-                            }
-                            onReleased: (mouse) => {
-                                if (!owned) {
-                                    selecting = false
-                                    return
-                                }
-                                if (selecting)
-                                    syncSelection()
-                                else
-                                    Browser.clearSelection()
-                                selecting = false
-                                owned = false
-                                basePaths = []
-                            }
-                            onCanceled: {
-                                selecting = false
-                                owned = false
-                                basePaths = []
-                            }
-                        }
-
-                        delegate: Item {
-                            id: rowWrap
-                            required property string name
-                            required property string path
-                            required property bool isDir
-                            required property bool isHidden
-                        required property string iconName
-                        required property bool isImage
-                        required property bool canPreview
-                        required property string version
-
-                        width: ListView.view.width
-                        height: fileRow.height
-
-                        FileRow {
-                            id: fileRow
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            name: rowWrap.name
-                            path: rowWrap.path
-                            isDir: rowWrap.isDir
-                            iconName: rowWrap.iconName
-                            isImage: rowWrap.isImage
-                            canPreview: rowWrap.canPreview
-                            version: rowWrap.version
-                            selected: Browser.selectedPaths.indexOf(rowWrap.path) >= 0
-                            dropHover: rowWrap.isDir && rowWrap.path === win.dropTargetPath
-                            opacity: rowWrap.isHidden ? 0.55 : 1
-                            onActivated: {
-                                if (rowWrap.isDir) {
-                                    win.enterFolder(rowWrap.path)
-                                } else if (Pick.active && Pick.mode === "file") {
-                                    Pick.confirmPaths([rowWrap.path])
-                                } else if (!Pick.active) {
-                                    Browser.openPath(rowWrap.path)
-                                }
-                            }
-                            onRenameRequested: {
-                                if (!Pick.active)
-                                    win.beginRename()
-                            }
-                            onContextMenuRequested: (gX, gY) => win.showItemContext(gX, gY)
-                        }
-                    }
-                }
-
-                    GridView {
-                        id: grid
-                        anchors.fill: parent
-                        anchors.margins: 12
-                        visible: Browser.viewMode === "grid"
-                        clip: true
-                        model: Browser.model
-                        cellWidth: Browser.iconSize * 2
-                        cellHeight: Browser.iconSize * 2 + 6
-                        boundsBehavior: Flickable.StopAtBounds
-                        interactive: !gridMarquee.selecting
-
-                        TapHandler {
-                            acceptedButtons: Qt.RightButton
-                            onTapped: (eventPoint) => {
-                                const g = grid.mapToGlobal(eventPoint.position.x, eventPoint.position.y)
-                                win.showEmptyContext(g.x, g.y)
-                            }
-                        }
-
-                        // Empty-area marquee: press on a cell → mouse.accepted=false so FileCell gets it.
-                        MouseArea {
-                            id: gridMarquee
-                            anchors.fill: parent
-                            acceptedButtons: Qt.LeftButton
-                            preventStealing: selecting
-                            z: 1
-
-                            property real ox: 0
-                            property real oy: 0
-                            property real cx: 0
-                            property real cy: 0
-                            property bool selecting: false
-                            property bool additive: false
-                            property bool owned: false
-                            property var basePaths: []
-
-                            function syncSelection() {
-                                const mx = Math.min(ox, cx)
-                                const my = Math.min(oy, cy)
-                                const mw = Math.abs(cx - ox)
-                                const mh = Math.abs(cy - oy)
-                                win.applyMarqueeSelection(grid, mx, my, mw, mh, basePaths)
-                            }
-
-                            Rectangle {
-                                visible: gridMarquee.selecting
-                                x: Math.min(gridMarquee.ox, gridMarquee.cx)
-                                y: Math.min(gridMarquee.oy, gridMarquee.cy)
-                                width: Math.abs(gridMarquee.cx - gridMarquee.ox)
-                                height: Math.abs(gridMarquee.cy - gridMarquee.oy)
-                                color: Qt.alpha(Theme.primary, 0.18)
-                                border.width: 1
-                                border.color: Qt.alpha(Theme.primary, 0.55)
-                                radius: 4
-                                z: 10
-                            }
-
-                            onPressed: (mouse) => {
-                                const p = grid.contentItem.mapFromItem(gridMarquee, mouse.x, mouse.y)
-                                if (grid.itemAt(p.x, p.y)) {
-                                    owned = false
-                                    mouse.accepted = false
-                                    return
-                                }
-                                owned = true
-                                selecting = false
-                                additive = !!(mouse.modifiers & Qt.ControlModifier)
-                                basePaths = additive ? Browser.selectedPaths.slice() : []
-                                ox = cx = mouse.x
-                                oy = cy = mouse.y
-                            }
-                            onPositionChanged: (mouse) => {
-                                if (!owned || !pressed)
-                                    return
-                                cx = mouse.x
-                                cy = mouse.y
-                                const dx = cx - ox
-                                const dy = cy - oy
-                                if (!selecting && (dx * dx + dy * dy) >= 16)
-                                    selecting = true
-                                if (selecting)
-                                    syncSelection()
-                            }
-                            onReleased: (mouse) => {
-                                if (!owned) {
-                                    selecting = false
-                                    return
-                                }
-                                if (selecting)
-                                    syncSelection()
-                                else
-                                    Browser.clearSelection()
-                                selecting = false
-                                owned = false
-                                basePaths = []
-                            }
-                            onCanceled: {
-                                selecting = false
-                                owned = false
-                                basePaths = []
-                            }
-                        }
-
-                        delegate: Item {
-                            id: cellWrap
-                            required property string name
-                            required property string path
-                            required property bool isDir
-                            required property bool isHidden
-                            required property string iconName
-                            required property bool isImage
-                            required property bool canPreview
-                            required property string version
-
-                            width: grid.cellWidth
-                            height: grid.cellHeight
-
-                            FileCell {
-                                anchors.centerIn: parent
-                                name: cellWrap.name
-                                path: cellWrap.path
-                                isDir: cellWrap.isDir
-                                iconName: cellWrap.iconName
-                                isImage: cellWrap.isImage
-                                canPreview: cellWrap.canPreview
-                                version: cellWrap.version
-                                selected: Browser.selectedPaths.indexOf(cellWrap.path) >= 0
-                                dropHover: cellWrap.isDir && cellWrap.path === win.dropTargetPath
-                                opacity: cellWrap.isHidden ? 0.55 : 1
-                                onActivated: {
-                                    if (cellWrap.isDir) {
-                                        win.enterFolder(cellWrap.path)
-                                    } else if (Pick.active && Pick.mode === "file") {
-                                        Pick.confirmPaths([cellWrap.path])
-                                    } else if (!Pick.active) {
-                                        Browser.openPath(cellWrap.path)
-                                    }
-                                }
-                                onRenameRequested: {
-                                    if (!Pick.active)
-                                        win.beginRename()
-                                }
-                                onContextMenuRequested: (gX, gY) => win.showItemContext(gX, gY)
-                            }
-                        }
-                    }
-
-                    Column {
-                        id: detailsPane
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        visible: Browser.viewMode === "details"
                         spacing: 0
 
-                        // Column headers
-                        Item {
-                            width: parent.width
-                            height: 28
+                        Row {
+                            Layout.alignment: Qt.AlignVCenter
+                            Layout.leftMargin: 8
+                            spacing: 4
 
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 12
-                                spacing: 8
-
-                                Item { Layout.preferredWidth: 20 }
-                                StyledText {
-                                    Layout.fillWidth: true
-                                    text: qsTr("Name")
-                                    color: Theme.onSurfaceVariant
-                                    font.pixelSize: 11
-                                    font.weight: Font.Medium
-                                }
-                                StyledText {
-                                    Layout.preferredWidth: 88
-                                    horizontalAlignment: Text.AlignRight
-                                    text: qsTr("Size")
-                                    color: Theme.onSurfaceVariant
-                                    font.pixelSize: 11
-                                    font.weight: Font.Medium
-                                }
-                                StyledText {
-                                    Layout.preferredWidth: 132
-                                    horizontalAlignment: Text.AlignRight
-                                    text: qsTr("Modified")
-                                    color: Theme.onSurfaceVariant
-                                    font.pixelSize: 11
-                                    font.weight: Font.Medium
-                                }
+                            IconButton {
+                                icon: "arrow_back"
+                                enabled: Browser.canGoBack
+                                onClicked: win.softNavigate(() => Browser.goBack())
                             }
+                            IconButton {
+                                icon: "arrow_forward"
+                                enabled: Browser.canGoForward
+                                onClicked: win.softNavigate(() => Browser.goForward())
+                            }
+                            IconButton {
+                                visible: Browser.showUpButton
+                                icon: "arrow_upward"
+                                onClicked: win.softNavigate(() => Browser.goUp())
+                            }
+                            IconButton {
+                                visible: Browser.showNewFolderButton
+                                icon: "create_new_folder"
+                                onClicked: win.beginCreateFolder()
+                            }
+                        }
 
+                        PathBar {
+                            id: pathBar
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 40
+                            Layout.leftMargin: 8
+                            Layout.rightMargin: 8
+                            barHeight: 40
+                            onHistoryStepRequested: (dir) => {
+                                if (dir < 0 && Browser.canGoBack)
+                                    win.softNavigate(() => Browser.goBack())
+                                else if (dir > 0 && Browser.canGoForward)
+                                    win.softNavigate(() => Browser.goForward())
+                            }
+                        }
+
+                        ViewModeSplit {
+                            Layout.alignment: Qt.AlignVCenter
+                            Layout.preferredHeight: 40
+                            Layout.leftMargin: 4
+                        }
+
+                        BloomMenu {
+                            id: moreMenu
+                            Layout.preferredWidth: 40
+                            Layout.preferredHeight: 40
+                            Layout.maximumHeight: 40
+                            Layout.leftMargin: 4
+                            Layout.alignment: Qt.AlignVCenter
+
+                            BloomMenu.MenuRow {
+                                icon: "undo"
+                                label: qsTr("Undo")
+                                enabled: Browser.canUndo
+                                onClicked: Browser.undo()
+                            }
+                            BloomMenu.MenuRow {
+                                icon: "select_all"
+                                label: qsTr("Select all")
+                                onClicked: Browser.selectAll()
+                            }
+                            BloomMenu.MenuRow {
+                                icon: "create_new_folder"
+                                label: qsTr("New folder")
+                                onClicked: win.beginCreateFolder()
+                            }
+                            BloomMenu.MenuRow {
+                                icon: Browser.model.showHidden ? "visibility" : "visibility_off"
+                                label: qsTr("Show hidden files")
+                                checkable: true
+                                checked: Browser.model.showHidden
+                                onClicked: Browser.model.showHidden = !Browser.model.showHidden
+                            }
+                            BloomMenu.MenuRow {
+                                icon: "image"
+                                label: qsTr("Preview")
+                                checkable: true
+                                checked: Browser.showImagePreviews
+                                onClicked: Browser.showImagePreviews = !Browser.showImagePreviews
+                            }
+                            BloomMenu.MenuRow {
+                                icon: "folder_copy"
+                                label: qsTr("Folder previews")
+                                checkable: true
+                                checked: Browser.showFolderPreviews
+                                onClicked: Browser.showFolderPreviews = !Browser.showFolderPreviews
+                            }
+                            BloomMenu.MenuSlider {
+                                icon: "photo_size_select_large"
+                                label: qsTr("Size")
+                                from: 0
+                                to: 4
+                                value: Browser.iconSizeStep
+                                onValueEdited: (v) => Browser.iconSizeStep = v
+                            }
+                            BloomMenu.MenuRow {
+                                icon: "hard_drive"
+                                label: qsTr("Disk volumes")
+                                checkable: true
+                                checked: Browser.showDiskVolumes
+                                onClicked: Browser.showDiskVolumes = !Browser.showDiskVolumes
+                            }
+                            BloomMenu.MenuRow {
+                                icon: "arrow_upward"
+                                label: qsTr("Up button")
+                                checkable: true
+                                checked: Browser.showUpButton
+                                onClicked: Browser.showUpButton = !Browser.showUpButton
+                            }
+                            BloomMenu.MenuRow {
+                                icon: "refresh"
+                                label: qsTr("Refresh button")
+                                checkable: true
+                                checked: Browser.showRefreshButton
+                                onClicked: Browser.showRefreshButton = !Browser.showRefreshButton
+                            }
+                            BloomMenu.MenuRow {
+                                icon: "create_new_folder"
+                                label: qsTr("New folder button")
+                                checkable: true
+                                checked: Browser.showNewFolderButton
+                                onClicked: Browser.showNewFolderButton = !Browser.showNewFolderButton
+                            }
+                            BloomMenu.MenuRow {
+                                icon: "volume_up"
+                                label: qsTr("Sounds")
+                                checkable: true
+                                checked: Browser.soundsEnabled
+                                onClicked: Browser.soundsEnabled = !Browser.soundsEnabled
+                            }
+                        }
+                    }
+                }
+
+                // Mat in the toolbar's colour so the files pane can float as a rounded card.
+                Item {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+
+                    // Frame around the card (Theme.chrome: transparent when the window itself is the frame).
+                    Rectangle {
+                        anchors.fill: parent
+                        color: Theme.chrome
+                    }
+
+                    Rectangle {
+                        id: contentPane
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        anchors.leftMargin: 8
+                        radius: 10 // match Hyprland decoration.rounding
+                        color: Theme.panel
+                        clip: true
+                        focus: true
+                        activeFocusOnTab: true
+
+                        // Single DropArea for the view: Grid/List delegate DropAreas often
+                        // never see internal Drag.Automatic events, so resolve the folder
+                        // under the cursor here and drive cell dropHover from dropTargetPath.
+                        DropArea {
+                            id: paneDrop
+                            anchors.fill: parent
+                            z: 0
+                            keys: ["text/uri-list"]
+                            onEntered: (drag) => {
+                                drag.accept(Qt.MoveAction | Qt.CopyAction)
+                                win.dropTargetPath = win.folderUnderPoint(paneDrop, drag.x, drag.y)
+                            }
+                            onPositionChanged: (drag) => {
+                                win.dropTargetPath = win.folderUnderPoint(paneDrop, drag.x, drag.y)
+                            }
+                            onExited: win.dropTargetPath = ""
+                            onDropped: (drop) => {
+                                const dest = win.dropTargetPath.length ? win.dropTargetPath : Browser.currentPath
+                                win.dropTargetPath = ""
+                                win.acceptDropUrls(drop, dest)
+                            }
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: contentPane.radius
+                            color: Theme.primaryContainer
+                            opacity: paneDrop.containsDrag && !win.dropTargetPath.length ? 0.12 : 0
+                            z: 0
+                            Behavior on opacity { NumberAnimation { duration: 100 } }
+                        }
+
+                    // macOS-style trash strip — only while browsing the trash folder.
+                    Rectangle {
+                        id: trashBanner
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        height: Browser.inTrash ? 44 : 0
+                        visible: height > 0
+                        z: 2
+                        color: Theme.surfaceContainerHigh
+                        topLeftRadius: contentPane.radius
+                        topRightRadius: contentPane.radius
+                        clip: true
+
+                        Behavior on height {
+                            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                        }
+
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 1
+                            color: Theme.outlineVariant
+                            opacity: 0.55
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 16
+                            anchors.rightMargin: 12
+                            spacing: 12
+
+                            MaterialIcon {
+                                Layout.alignment: Qt.AlignVCenter
+                                icon: "delete"
+                                size: 20
+                                fill: 0
+                                colour: Theme.onSurfaceVariant
+                            }
+                            StyledText {
+                                Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignVCenter
+                                text: {
+                                    if (Browser.trashIsEmpty)
+                                        return qsTr("The trash is empty")
+                                    const n = Browser.trashCount
+                                    const items = n === 1 ? qsTr("1 item") : qsTr("%1 items").arg(n)
+                                    const size = Browser.trashStatsBusy && Browser.trashSize === 0
+                                        ? qsTr("working out the size…") : Browser.formatSize(Browser.trashSize)
+                                    return qsTr("%1 · %2 · they will be deleted permanently").arg(items).arg(size)
+                                }
+                                color: Theme.onSurfaceVariant
+                                font.pixelSize: 13
+                                elide: Text.ElideRight
+                            }
                             Rectangle {
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                anchors.leftMargin: 8
-                                anchors.rightMargin: 8
-                                height: 1
-                                color: Theme.outlineVariant
-                                opacity: 0.45
+                                Layout.alignment: Qt.AlignVCenter
+                                Layout.preferredHeight: 32
+                                Layout.preferredWidth: emptyLabel.implicitWidth + 28
+                                radius: 16
+                                color: emptyMa.containsMouse ? Theme.error : Qt.alpha(Theme.error, 0.85)
+                                opacity: Browser.trashIsEmpty ? 0.38 : 1
+                                Behavior on color { ColorAnimation { duration: 80 } }
+
+                                StyledText {
+                                    id: emptyLabel
+                                    anchors.centerIn: parent
+                                    text: qsTr("Empty trash")
+                                    color: Theme.onError
+                                    font.pixelSize: 13
+                                    font.weight: Font.Medium
+                                }
+                                MouseArea {
+                                    id: emptyMa
+                                    anchors.fill: parent
+                                    enabled: !Browser.trashIsEmpty
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: emptyTrashDialog.open = true
+                                }
                             }
+                        }
+                    }
+
+                    Item {
+                        id: viewLayer
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: trashBanner.bottom
+                        anchors.bottom: parent.bottom
+                        z: 1
+                        transformOrigin: Item.Center
+
+                        SequentialAnimation {
+                            id: diveOutAnim
+                            ParallelAnimation {
+                                NumberAnimation {
+                                    target: viewLayer
+                                    property: "opacity"
+                                    to: 0
+                                    duration: 130
+                                    easing.type: Easing.InCubic
+                                }
+                                NumberAnimation {
+                                    target: viewLayer
+                                    property: "scale"
+                                    to: 1.07
+                                    duration: 150
+                                    easing.type: Easing.InCubic
+                                }
+                            }
+                            ScriptAction {
+                                script: {
+                                    win.suppressViewAnim = true
+                                    Browser.openPath(win.pendingNavPath)
+                                    win.suppressViewAnim = false
+                                    viewLayer.scale = 0.93
+                                    diveInAnim.restart()
+                                }
+                            }
+                        }
+                        ParallelAnimation {
+                            id: diveInAnim
+                            NumberAnimation {
+                                target: viewLayer
+                                property: "opacity"
+                                to: 1
+                                duration: 200
+                                easing.type: Easing.OutCubic
+                            }
+                            NumberAnimation {
+                                target: viewLayer
+                                property: "scale"
+                                to: 1
+                                duration: 240
+                                easing.type: Easing.OutBack
+                                easing.overshoot: 1.2
+                            }
+                            onFinished: win.navBusy = false
+                        }
+                        SequentialAnimation {
+                            id: softOutAnim
+                            ParallelAnimation {
+                                NumberAnimation {
+                                    target: viewLayer
+                                    property: "opacity"
+                                    to: 0
+                                    duration: 100
+                                    easing.type: Easing.InCubic
+                                }
+                                NumberAnimation {
+                                    target: viewLayer
+                                    property: "scale"
+                                    to: 0.97
+                                    duration: 100
+                                    easing.type: Easing.InCubic
+                                }
+                            }
+                            ScriptAction {
+                                script: {
+                                    win.suppressViewAnim = true
+                                    if (typeof win.pendingSoftNav === "function")
+                                        win.pendingSoftNav()
+                                    win.pendingSoftNav = null
+                                    win.suppressViewAnim = false
+                                    viewLayer.scale = 1.03
+                                    softInAnim.restart()
+                                }
+                            }
+                        }
+                        ParallelAnimation {
+                            id: softInAnim
+                            NumberAnimation {
+                                target: viewLayer
+                                property: "opacity"
+                                to: 1
+                                duration: 160
+                                easing.type: Easing.OutCubic
+                            }
+                            NumberAnimation {
+                                target: viewLayer
+                                property: "scale"
+                                to: 1
+                                duration: 180
+                                easing.type: Easing.OutCubic
+                            }
+                            onFinished: win.navBusy = false
                         }
 
                         ListView {
-                            id: details
-                            width: parent.width
-                            height: parent.height - 28
+                            id: list
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            visible: Browser.viewMode === "list"
                             clip: true
                             model: Browser.model
-                            spacing: 0
+                            spacing: 2
                             boundsBehavior: Flickable.StopAtBounds
-                            interactive: !detailsMarquee.selecting
+                            interactive: !listMarquee.selecting
 
                             TapHandler {
                                 acceptedButtons: Qt.RightButton
                                 onTapped: (eventPoint) => {
-                                    const g = details.mapToGlobal(eventPoint.position.x, eventPoint.position.y)
+                                    const g = list.mapToGlobal(eventPoint.position.x, eventPoint.position.y)
                                     win.showEmptyContext(g.x, g.y)
                                 }
                             }
 
+                            // Empty-area marquee: press on a row → mouse.accepted=false so FileRow gets it.
                             MouseArea {
-                                id: detailsMarquee
+                                id: listMarquee
                                 anchors.fill: parent
                                 acceptedButtons: Qt.LeftButton
                                 preventStealing: selecting
@@ -1148,15 +791,15 @@ ApplicationWindow {
                                     const my = Math.min(oy, cy)
                                     const mw = Math.abs(cx - ox)
                                     const mh = Math.abs(cy - oy)
-                                    win.applyMarqueeSelection(details, mx, my, mw, mh, basePaths)
+                                    win.applyMarqueeSelection(list, mx, my, mw, mh, basePaths)
                                 }
 
                                 Rectangle {
-                                    visible: detailsMarquee.selecting
-                                    x: Math.min(detailsMarquee.ox, detailsMarquee.cx)
-                                    y: Math.min(detailsMarquee.oy, detailsMarquee.cy)
-                                    width: Math.abs(detailsMarquee.cx - detailsMarquee.ox)
-                                    height: Math.abs(detailsMarquee.cy - detailsMarquee.oy)
+                                    visible: listMarquee.selecting
+                                    x: Math.min(listMarquee.ox, listMarquee.cx)
+                                    y: Math.min(listMarquee.oy, listMarquee.cy)
+                                    width: Math.abs(listMarquee.cx - listMarquee.ox)
+                                    height: Math.abs(listMarquee.cy - listMarquee.oy)
                                     color: Qt.alpha(Theme.primary, 0.18)
                                     border.width: 1
                                     border.color: Qt.alpha(Theme.primary, 0.55)
@@ -1165,8 +808,8 @@ ApplicationWindow {
                                 }
 
                                 onPressed: (mouse) => {
-                                    const p = details.contentItem.mapFromItem(detailsMarquee, mouse.x, mouse.y)
-                                    if (details.itemAt(p.x, p.y)) {
+                                    const p = list.contentItem.mapFromItem(listMarquee, mouse.x, mouse.y)
+                                    if (list.itemAt(p.x, p.y)) {
                                         owned = false
                                         mouse.accepted = false
                                         return
@@ -1211,7 +854,157 @@ ApplicationWindow {
                             }
 
                             delegate: Item {
-                                id: detailsWrap
+                                id: rowWrap
+                                required property string name
+                                required property string path
+                                required property bool isDir
+                                required property bool isHidden
+                            required property string iconName
+                            required property bool isImage
+                            required property bool canPreview
+                            required property string version
+
+                            width: ListView.view.width
+                            height: fileRow.height
+
+                            FileRow {
+                                id: fileRow
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                name: rowWrap.name
+                                path: rowWrap.path
+                                isDir: rowWrap.isDir
+                                iconName: rowWrap.iconName
+                                isImage: rowWrap.isImage
+                                canPreview: rowWrap.canPreview
+                                version: rowWrap.version
+                                selected: Browser.selectedPaths.indexOf(rowWrap.path) >= 0
+                                dropHover: rowWrap.isDir && rowWrap.path === win.dropTargetPath
+                                opacity: rowWrap.isHidden ? 0.55 : 1
+                                onActivated: {
+                                    if (rowWrap.isDir) {
+                                        win.enterFolder(rowWrap.path)
+                                    } else if (Pick.active && Pick.mode === "file") {
+                                        Pick.confirmPaths([rowWrap.path])
+                                    } else if (!Pick.active) {
+                                        Browser.openPath(rowWrap.path)
+                                    }
+                                }
+                                onRenameRequested: {
+                                    if (!Pick.active)
+                                        win.beginRename()
+                                }
+                                onContextMenuRequested: (gX, gY) => win.showItemContext(gX, gY)
+                            }
+                        }
+                    }
+
+                        GridView {
+                            id: grid
+                            anchors.fill: parent
+                            anchors.margins: 12
+                            visible: Browser.viewMode === "grid"
+                            clip: true
+                            model: Browser.model
+                            cellWidth: Browser.iconSize * 2
+                            cellHeight: Browser.iconSize * 2 + 6
+                            boundsBehavior: Flickable.StopAtBounds
+                            interactive: !gridMarquee.selecting
+
+                            TapHandler {
+                                acceptedButtons: Qt.RightButton
+                                onTapped: (eventPoint) => {
+                                    const g = grid.mapToGlobal(eventPoint.position.x, eventPoint.position.y)
+                                    win.showEmptyContext(g.x, g.y)
+                                }
+                            }
+
+                            // Empty-area marquee: press on a cell → mouse.accepted=false so FileCell gets it.
+                            MouseArea {
+                                id: gridMarquee
+                                anchors.fill: parent
+                                acceptedButtons: Qt.LeftButton
+                                preventStealing: selecting
+                                z: 1
+
+                                property real ox: 0
+                                property real oy: 0
+                                property real cx: 0
+                                property real cy: 0
+                                property bool selecting: false
+                                property bool additive: false
+                                property bool owned: false
+                                property var basePaths: []
+
+                                function syncSelection() {
+                                    const mx = Math.min(ox, cx)
+                                    const my = Math.min(oy, cy)
+                                    const mw = Math.abs(cx - ox)
+                                    const mh = Math.abs(cy - oy)
+                                    win.applyMarqueeSelection(grid, mx, my, mw, mh, basePaths)
+                                }
+
+                                Rectangle {
+                                    visible: gridMarquee.selecting
+                                    x: Math.min(gridMarquee.ox, gridMarquee.cx)
+                                    y: Math.min(gridMarquee.oy, gridMarquee.cy)
+                                    width: Math.abs(gridMarquee.cx - gridMarquee.ox)
+                                    height: Math.abs(gridMarquee.cy - gridMarquee.oy)
+                                    color: Qt.alpha(Theme.primary, 0.18)
+                                    border.width: 1
+                                    border.color: Qt.alpha(Theme.primary, 0.55)
+                                    radius: 4
+                                    z: 10
+                                }
+
+                                onPressed: (mouse) => {
+                                    const p = grid.contentItem.mapFromItem(gridMarquee, mouse.x, mouse.y)
+                                    if (grid.itemAt(p.x, p.y)) {
+                                        owned = false
+                                        mouse.accepted = false
+                                        return
+                                    }
+                                    owned = true
+                                    selecting = false
+                                    additive = !!(mouse.modifiers & Qt.ControlModifier)
+                                    basePaths = additive ? Browser.selectedPaths.slice() : []
+                                    ox = cx = mouse.x
+                                    oy = cy = mouse.y
+                                }
+                                onPositionChanged: (mouse) => {
+                                    if (!owned || !pressed)
+                                        return
+                                    cx = mouse.x
+                                    cy = mouse.y
+                                    const dx = cx - ox
+                                    const dy = cy - oy
+                                    if (!selecting && (dx * dx + dy * dy) >= 16)
+                                        selecting = true
+                                    if (selecting)
+                                        syncSelection()
+                                }
+                                onReleased: (mouse) => {
+                                    if (!owned) {
+                                        selecting = false
+                                        return
+                                    }
+                                    if (selecting)
+                                        syncSelection()
+                                    else
+                                        Browser.clearSelection()
+                                    selecting = false
+                                    owned = false
+                                    basePaths = []
+                                }
+                                onCanceled: {
+                                    selecting = false
+                                    owned = false
+                                    basePaths = []
+                                }
+                            }
+
+                            delegate: Item {
+                                id: cellWrap
                                 required property string name
                                 required property string path
                                 required property bool isDir
@@ -1220,35 +1013,29 @@ ApplicationWindow {
                                 required property bool isImage
                                 required property bool canPreview
                                 required property string version
-                                required property real size
-                                required property string modifiedText
 
-                                width: ListView.view.width
-                                height: fileDetails.height
+                                width: grid.cellWidth
+                                height: grid.cellHeight
 
-                                FileDetailsRow {
-                                    id: fileDetails
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    name: detailsWrap.name
-                                    path: detailsWrap.path
-                                    isDir: detailsWrap.isDir
-                                    iconName: detailsWrap.iconName
-                                    isImage: detailsWrap.isImage
-                                    canPreview: detailsWrap.canPreview
-                                    version: detailsWrap.version
-                                    sizeText: Browser.formatSize(detailsWrap.size)
-                                    modifiedText: detailsWrap.modifiedText
-                                    selected: Browser.selectedPaths.indexOf(detailsWrap.path) >= 0
-                                    dropHover: detailsWrap.isDir && detailsWrap.path === win.dropTargetPath
-                                    opacity: detailsWrap.isHidden ? 0.55 : 1
+                                FileCell {
+                                    anchors.centerIn: parent
+                                    name: cellWrap.name
+                                    path: cellWrap.path
+                                    isDir: cellWrap.isDir
+                                    iconName: cellWrap.iconName
+                                    isImage: cellWrap.isImage
+                                    canPreview: cellWrap.canPreview
+                                    version: cellWrap.version
+                                    selected: Browser.selectedPaths.indexOf(cellWrap.path) >= 0
+                                    dropHover: cellWrap.isDir && cellWrap.path === win.dropTargetPath
+                                    opacity: cellWrap.isHidden ? 0.55 : 1
                                     onActivated: {
-                                        if (detailsWrap.isDir) {
-                                            win.enterFolder(detailsWrap.path)
+                                        if (cellWrap.isDir) {
+                                            win.enterFolder(cellWrap.path)
                                         } else if (Pick.active && Pick.mode === "file") {
-                                            Pick.confirmPaths([detailsWrap.path])
+                                            Pick.confirmPaths([cellWrap.path])
                                         } else if (!Pick.active) {
-                                            Browser.openPath(detailsWrap.path)
+                                            Browser.openPath(cellWrap.path)
                                         }
                                     }
                                     onRenameRequested: {
@@ -1259,22 +1046,230 @@ ApplicationWindow {
                                 }
                             }
                         }
-                    }
 
-                    StyledText {
-                        anchors.centerIn: parent
-                        visible: {
-                            if (Browser.viewMode === "list")
-                                return list.count === 0
-                            if (Browser.viewMode === "details")
-                                return details.count === 0
-                            return grid.count === 0
+                        Column {
+                            id: detailsPane
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            visible: Browser.viewMode === "details"
+                            spacing: 0
+
+                            // Column headers
+                            Item {
+                                width: parent.width
+                                height: 28
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 10
+                                    anchors.rightMargin: 12
+                                    spacing: 8
+
+                                    Item { Layout.preferredWidth: 20 }
+                                    StyledText {
+                                        Layout.fillWidth: true
+                                        text: qsTr("Name")
+                                        color: Theme.onSurfaceVariant
+                                        font.pixelSize: 11
+                                        font.weight: Font.Medium
+                                    }
+                                    StyledText {
+                                        Layout.preferredWidth: 88
+                                        horizontalAlignment: Text.AlignRight
+                                        text: qsTr("Size")
+                                        color: Theme.onSurfaceVariant
+                                        font.pixelSize: 11
+                                        font.weight: Font.Medium
+                                    }
+                                    StyledText {
+                                        Layout.preferredWidth: 132
+                                        horizontalAlignment: Text.AlignRight
+                                        text: qsTr("Modified")
+                                        color: Theme.onSurfaceVariant
+                                        font.pixelSize: 11
+                                        font.weight: Font.Medium
+                                    }
+                                }
+
+                                Rectangle {
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.bottom: parent.bottom
+                                    anchors.leftMargin: 8
+                                    anchors.rightMargin: 8
+                                    height: 1
+                                    color: Theme.outlineVariant
+                                    opacity: 0.45
+                                }
+                            }
+
+                            ListView {
+                                id: details
+                                width: parent.width
+                                height: parent.height - 28
+                                clip: true
+                                model: Browser.model
+                                spacing: 0
+                                boundsBehavior: Flickable.StopAtBounds
+                                interactive: !detailsMarquee.selecting
+
+                                TapHandler {
+                                    acceptedButtons: Qt.RightButton
+                                    onTapped: (eventPoint) => {
+                                        const g = details.mapToGlobal(eventPoint.position.x, eventPoint.position.y)
+                                        win.showEmptyContext(g.x, g.y)
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: detailsMarquee
+                                    anchors.fill: parent
+                                    acceptedButtons: Qt.LeftButton
+                                    preventStealing: selecting
+                                    z: 1
+
+                                    property real ox: 0
+                                    property real oy: 0
+                                    property real cx: 0
+                                    property real cy: 0
+                                    property bool selecting: false
+                                    property bool additive: false
+                                    property bool owned: false
+                                    property var basePaths: []
+
+                                    function syncSelection() {
+                                        const mx = Math.min(ox, cx)
+                                        const my = Math.min(oy, cy)
+                                        const mw = Math.abs(cx - ox)
+                                        const mh = Math.abs(cy - oy)
+                                        win.applyMarqueeSelection(details, mx, my, mw, mh, basePaths)
+                                    }
+
+                                    Rectangle {
+                                        visible: detailsMarquee.selecting
+                                        x: Math.min(detailsMarquee.ox, detailsMarquee.cx)
+                                        y: Math.min(detailsMarquee.oy, detailsMarquee.cy)
+                                        width: Math.abs(detailsMarquee.cx - detailsMarquee.ox)
+                                        height: Math.abs(detailsMarquee.cy - detailsMarquee.oy)
+                                        color: Qt.alpha(Theme.primary, 0.18)
+                                        border.width: 1
+                                        border.color: Qt.alpha(Theme.primary, 0.55)
+                                        radius: 4
+                                        z: 10
+                                    }
+
+                                    onPressed: (mouse) => {
+                                        const p = details.contentItem.mapFromItem(detailsMarquee, mouse.x, mouse.y)
+                                        if (details.itemAt(p.x, p.y)) {
+                                            owned = false
+                                            mouse.accepted = false
+                                            return
+                                        }
+                                        owned = true
+                                        selecting = false
+                                        additive = !!(mouse.modifiers & Qt.ControlModifier)
+                                        basePaths = additive ? Browser.selectedPaths.slice() : []
+                                        ox = cx = mouse.x
+                                        oy = cy = mouse.y
+                                    }
+                                    onPositionChanged: (mouse) => {
+                                        if (!owned || !pressed)
+                                            return
+                                        cx = mouse.x
+                                        cy = mouse.y
+                                        const dx = cx - ox
+                                        const dy = cy - oy
+                                        if (!selecting && (dx * dx + dy * dy) >= 16)
+                                            selecting = true
+                                        if (selecting)
+                                            syncSelection()
+                                    }
+                                    onReleased: (mouse) => {
+                                        if (!owned) {
+                                            selecting = false
+                                            return
+                                        }
+                                        if (selecting)
+                                            syncSelection()
+                                        else
+                                            Browser.clearSelection()
+                                        selecting = false
+                                        owned = false
+                                        basePaths = []
+                                    }
+                                    onCanceled: {
+                                        selecting = false
+                                        owned = false
+                                        basePaths = []
+                                    }
+                                }
+
+                                delegate: Item {
+                                    id: detailsWrap
+                                    required property string name
+                                    required property string path
+                                    required property bool isDir
+                                    required property bool isHidden
+                                    required property string iconName
+                                    required property bool isImage
+                                    required property bool canPreview
+                                    required property string version
+                                    required property real size
+                                    required property string modifiedText
+
+                                    width: ListView.view.width
+                                    height: fileDetails.height
+
+                                    FileDetailsRow {
+                                        id: fileDetails
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        name: detailsWrap.name
+                                        path: detailsWrap.path
+                                        isDir: detailsWrap.isDir
+                                        iconName: detailsWrap.iconName
+                                        isImage: detailsWrap.isImage
+                                        canPreview: detailsWrap.canPreview
+                                        version: detailsWrap.version
+                                        sizeText: Browser.formatSize(detailsWrap.size)
+                                        modifiedText: detailsWrap.modifiedText
+                                        selected: Browser.selectedPaths.indexOf(detailsWrap.path) >= 0
+                                        dropHover: detailsWrap.isDir && detailsWrap.path === win.dropTargetPath
+                                        opacity: detailsWrap.isHidden ? 0.55 : 1
+                                        onActivated: {
+                                            if (detailsWrap.isDir) {
+                                                win.enterFolder(detailsWrap.path)
+                                            } else if (Pick.active && Pick.mode === "file") {
+                                                Pick.confirmPaths([detailsWrap.path])
+                                            } else if (!Pick.active) {
+                                                Browser.openPath(detailsWrap.path)
+                                            }
+                                        }
+                                        onRenameRequested: {
+                                            if (!Pick.active)
+                                                win.beginRename()
+                                        }
+                                        onContextMenuRequested: (gX, gY) => win.showItemContext(gX, gY)
+                                    }
+                                }
+                            }
                         }
-                        text: qsTr("Empty folder")
-                        color: Theme.onSurfaceVariant
-                        font.pixelSize: 14
+
+                        StyledText {
+                            anchors.centerIn: parent
+                            visible: {
+                                if (Browser.viewMode === "list")
+                                    return list.count === 0
+                                if (Browser.viewMode === "details")
+                                    return details.count === 0
+                                return grid.count === 0
+                            }
+                            text: qsTr("Empty folder")
+                            color: Theme.onSurfaceVariant
+                            font.pixelSize: 14
+                        }
                     }
-                }
+                    }
                 }
             }
         }
@@ -1284,7 +1279,7 @@ ApplicationWindow {
             visible: Pick.active
             Layout.fillWidth: true
             Layout.preferredHeight: Pick.mode === "save" ? 72 : 64
-            color: Theme.surfaceContainer
+            color: Theme.chrome
 
             RowLayout {
                 anchors.fill: parent
