@@ -14,7 +14,9 @@ depends=('qt6-base' 'qt6-declarative>=6.9' 'qt6-svg' 'qt6-wayland' 'glib2' 'file
 makedepends=('git')
 optdepends=('pipewire: sounds of the sound theme'
             'sound-theme-freedesktop: the sounds themselves'
-            'gvfs: trash and mounts of other devices')
+            'gvfs: trash and mounts of other devices'
+            'gvfs-mtp: phones (Android) in the sidebar'
+            'udisks2: USB sticks, SD cards and disks in the sidebar')
 # /usr/bin/seeker would clash with the other `seeker` of the AUR (a disk benchmark)
 conflicts=('seeker')
 # SYLENARA_REF=<tag> builds that release (the Sylenara installer and its updates set it); without it, the latest commit

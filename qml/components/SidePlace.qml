@@ -23,8 +23,11 @@ Item {
     }
     readonly property color labelColor: (root.active || root.dropHover) ? root.accentFg : Theme.onSurface
     readonly property color iconColor: (root.active || root.dropHover) ? root.accentFg : Theme.onSurfaceVariant
+    /// A button at the end of the row (eject on a device), "" for none
+    property string trailingIcon: ""
     signal clicked()
     signal contextMenuRequested(real gX, real gY)
+    signal trailingClicked()
 
     implicitHeight: 44
     implicitWidth: 200
@@ -83,7 +86,7 @@ Item {
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 14
-        anchors.rightMargin: 12
+        anchors.rightMargin: root.trailingIcon ? 44 : 12
         spacing: 12
         z: 1
 
@@ -115,6 +118,20 @@ Item {
         }
     }
 
+    // Above the row's click layer, so it gets its own clicks
+    IconButton {
+        anchors.right: parent.right
+        anchors.rightMargin: 4
+        anchors.verticalCenter: parent.verticalCenter
+        visible: root.trailingIcon !== ""
+        icon: root.trailingIcon
+        size: 36
+        iconSize: 20
+        colour: root.iconColor
+        z: 4
+        onClicked: root.trailingClicked()
+    }
+
     Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
@@ -132,6 +149,8 @@ Item {
         id: dropArea
         anchors.fill: parent
         z: 3
+        // Nothing to drop into until a device is mounted
+        enabled: root.path !== ""
         keys: ["text/uri-list", "application/x-seeker-pin"]
 
         function isPinDrag(drag) {

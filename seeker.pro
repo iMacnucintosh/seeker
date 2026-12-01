@@ -1,5 +1,6 @@
 QT += quick qml quickcontrols2 dbus svg widgets concurrent multimedia
-CONFIG += c++20
+CONFIG += c++20 link_pkgconfig
+PKGCONFIG += gio-2.0
 TARGET = seeker
 TEMPLATE = app
 
@@ -21,7 +22,8 @@ SOURCES += \
     src/Thumbnailers.cpp \
     src/PropertiesController.cpp \
     src/OpenWithController.cpp \
-    src/QuickLookController.cpp
+    src/QuickLookController.cpp \
+    src/Devices.cpp
 
 HEADERS += \
     src/JsonTranslator.h \
@@ -38,7 +40,8 @@ HEADERS += \
     src/Thumbnailers.h \
     src/PropertiesController.h \
     src/OpenWithController.h \
-    src/QuickLookController.h
+    src/QuickLookController.h \
+    src/Devices.h
 
 RESOURCES += qml.qrc
 

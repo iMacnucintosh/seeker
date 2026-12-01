@@ -373,6 +373,14 @@ void BrowserController::setShowUpButton(bool show) {
     saveSettings();
 }
 
+void BrowserController::setShowDiskVolumes(bool show) {
+    if (m_showDiskVolumes == show)
+        return;
+    m_showDiskVolumes = show;
+    emit showDiskVolumesChanged();
+    saveSettings();
+}
+
 void BrowserController::setShowRefreshButton(bool show) {
     if (m_showRefreshButton == show)
         return;
@@ -1362,6 +1370,8 @@ void BrowserController::loadSettings() {
         m_showFolderPreviews = obj.value(QStringLiteral("showFolderPreviews")).toBool();
     if (obj.contains(QStringLiteral("showUpButton")))
         m_showUpButton = obj.value(QStringLiteral("showUpButton")).toBool();
+    if (obj.contains(QStringLiteral("showDiskVolumes")))
+        m_showDiskVolumes = obj.value(QStringLiteral("showDiskVolumes")).toBool();
     if (obj.contains(QStringLiteral("showRefreshButton")))
         m_showRefreshButton = obj.value(QStringLiteral("showRefreshButton")).toBool();
     if (obj.contains(QStringLiteral("showNewFolderButton")))
@@ -1399,6 +1409,7 @@ void BrowserController::saveSettings() const {
     obj.insert(QStringLiteral("showImagePreviews"), m_showImagePreviews);
     obj.insert(QStringLiteral("showFolderPreviews"), m_showFolderPreviews);
     obj.insert(QStringLiteral("showUpButton"), m_showUpButton);
+    obj.insert(QStringLiteral("showDiskVolumes"), m_showDiskVolumes);
     obj.insert(QStringLiteral("showRefreshButton"), m_showRefreshButton);
     obj.insert(QStringLiteral("showNewFolderButton"), m_showNewFolderButton);
     obj.insert(QStringLiteral("soundsEnabled"), m_soundsEnabled);

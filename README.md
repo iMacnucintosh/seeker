@@ -15,6 +15,7 @@ The <strong>Material You</strong> file manager of <a href="https://github.com/iM
 ## Features
 
 - **Places**: Home, Trash and pinned favourites (the XDG folders by default, reorderable; Home and Trash stay fixed).
+- **Devices**: USB sticks, SD cards, external disks and phones (Android over MTP with `gvfs-mtp`) in the sidebar as you plug them in; a click mounts and opens one, the eject button lets you pull it out safely. The computer's own volumes join them with ⋮ → **Disk volumes**.
 - **Navigation**: back/forward; up and refresh optional (⋮ menu); history.
 - **Address bar**: inline editing, refresh in the pill, suggestions going up the hierarchy; the mouse wheel over it goes back/forward.
 - **Views**: grid / list / details (wheel + split menu). Icon size slider in ⋮ (5 steps: 48–80 px, 64 by default).

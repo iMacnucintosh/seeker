@@ -15,6 +15,7 @@ El explorador de archivos <strong>Material You</strong> de <a href="https://gith
 ## Funciones
 
 - **Lugares**: Inicio, Papelera y favoritos anclados (las carpetas XDG por defecto, reordenables; Inicio y Papelera fijos).
+- **Dispositivos**: pendrives, tarjetas SD, discos externos y móviles (Android por MTP, con `gvfs-mtp`) en la barra lateral en cuanto los conectas; un clic los monta y los abre, y el botón de expulsar permite quitarlos con seguridad. Los volúmenes del propio equipo se añaden con ⋮ → **Volúmenes de disco**.
 - **Navegación**: atrás/adelante; subir y actualizar opcionales (menú ⋮); historial.
 - **Barra de dirección**: edición inline, refresh en la pastilla, sugerencias subiendo por la jerarquía; la rueda del ratón encima va adelante/atrás.
 - **Vistas**: cuadrícula / lista / detalles (rueda + menú split). Slider de tamaño de iconos en ⋮ (5 pasos: 48–80 px; por defecto 64).
