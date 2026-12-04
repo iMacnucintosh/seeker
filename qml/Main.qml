@@ -1066,28 +1066,22 @@ ApplicationWindow {
                                     spacing: 8
 
                                     Item { Layout.preferredWidth: 20 }
-                                    StyledText {
+                                    SortHeader {
                                         Layout.fillWidth: true
-                                        text: qsTr("Name")
-                                        color: Theme.onSurfaceVariant
-                                        font.pixelSize: 11
-                                        font.weight: Font.Medium
+                                        key: "name"
+                                        label: qsTr("Name")
                                     }
-                                    StyledText {
+                                    SortHeader {
                                         Layout.preferredWidth: 88
-                                        horizontalAlignment: Text.AlignRight
-                                        text: qsTr("Size")
-                                        color: Theme.onSurfaceVariant
-                                        font.pixelSize: 11
-                                        font.weight: Font.Medium
+                                        key: "size"
+                                        label: qsTr("Size")
+                                        alignRight: true
                                     }
-                                    StyledText {
+                                    SortHeader {
                                         Layout.preferredWidth: 132
-                                        horizontalAlignment: Text.AlignRight
-                                        text: qsTr("Modified")
-                                        color: Theme.onSurfaceVariant
-                                        font.pixelSize: 11
-                                        font.weight: Font.Medium
+                                        key: "modified"
+                                        label: qsTr("Modified")
+                                        alignRight: true
                                     }
                                 }
 
@@ -1206,6 +1200,7 @@ ApplicationWindow {
 
                                 delegate: Item {
                                     id: detailsWrap
+                                    required property int index
                                     required property string name
                                     required property string path
                                     required property bool isDir
@@ -1222,6 +1217,7 @@ ApplicationWindow {
 
                                     FileDetailsRow {
                                         id: fileDetails
+                                        striped: detailsWrap.index % 2 === 1
                                         anchors.left: parent.left
                                         anchors.right: parent.right
                                         name: detailsWrap.name
@@ -1396,6 +1392,12 @@ ApplicationWindow {
         function onEjected(label) {
             taskToast.show(qsTr("%1 can be removed now").arg(label), false)
         }
+        function onDisconnected(label) {
+            taskToast.show(qsTr("Disconnected from %1").arg(label), false)
+        }
+        function onCredentialsRequested(host, user, retry) {
+            credentialsDialog.begin(host, user, retry)
+        }
     }
     Connections {
         target: Archive
@@ -1432,6 +1434,8 @@ ApplicationWindow {
             const first = Browser.pathAt(0)
             if (DevShotOpen === "name")
                 nameDialog.begin("create", qsTr("New folder"))
+            else if (DevShotOpen === "credentials")
+                credentialsDialog.begin("192.168.1.20:2121", "", false)
             else if (DevShotOpen === "trash")
                 emptyTrashDialog.open = true
             else if (DevShotOpen === "icon")
@@ -1458,15 +1462,20 @@ ApplicationWindow {
         id: nameDialog
     }
 
-    readonly property bool navEnabled: !nameDialog.open && !iconPicker.open && !emptyTrashDialog.open && !Properties.open && !OpenWith.open && !pathBar.editing && !ctxMenu.open
+    CredentialsDialog {
+        id: credentialsDialog
+    }
+
+    readonly property bool navEnabled: !nameDialog.open && !credentialsDialog.open && !iconPicker.open && !emptyTrashDialog.open && !Properties.open && !OpenWith.open && !pathBar.editing && !ctxMenu.open
 
     readonly property bool nameDialogOpen: nameDialog.open
     readonly property bool addressEditing: pathBar.editing
+    readonly property bool credentialsOpen: credentialsDialog.open
 
     KeyBindings {
         win: win
         navEnabled: win.navEnabled
-        editEnabled: !nameDialog.open && !iconPicker.open
+        editEnabled: !nameDialog.open && !credentialsDialog.open && !iconPicker.open
     }
 
     Component.onCompleted: {

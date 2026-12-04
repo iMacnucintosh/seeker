@@ -315,6 +315,8 @@ void BrowserController::setSelectedPaths(const QStringList &paths) {
     if (paths == m_selected)
         return;
     m_selected = paths;
+    if (!paths.isEmpty())
+        m_anchor = paths.last();
     emit selectionChanged();
 }
 
@@ -1227,6 +1229,42 @@ QString BrowserController::pathAt(int index) const {
     return m_model->data(m_model->index(index, 0), DirModel::PathRole).toString();
 }
 
+int BrowserController::rowOf(const QString &path) const {
+    if (!m_model || path.isEmpty())
+        return -1;
+    for (int i = 0; i < m_model->rowCount(); ++i) {
+        if (m_model->data(m_model->index(i, 0), DirModel::PathRole).toString() == path)
+            return i;
+    }
+    return -1;
+}
+
+void BrowserController::selectRangeTo(const QString &path, bool add) {
+    const int to = rowOf(path);
+    if (to < 0)
+        return;
+    // No anchor in this folder yet: the range is just that item, and it becomes the anchor
+    const int from = rowOf(m_anchor);
+    if (from < 0) {
+        setSelectedPaths(add ? m_selected + QStringList{path} : QStringList{path});
+        return;
+    }
+    QStringList paths = add ? m_selected : QStringList();
+    const int step = from <= to ? 1 : -1;
+    for (int i = from;; i += step) {
+        const QString p = pathAt(i);
+        if (!paths.contains(p))
+            paths.append(p);
+        if (i == to)
+            break;
+    }
+    // The anchor stays where it was: another Shift+click resizes the same range
+    if (paths != m_selected) {
+        m_selected = paths;
+        emit selectionChanged();
+    }
+}
+
 void BrowserController::selectIndex(int index) {
     const QString path = pathAt(index);
     if (path.isEmpty())
@@ -1353,6 +1391,25 @@ QString BrowserController::settingsPath() const {
     return QDir::home().filePath(QStringLiteral(".config/seeker/settings.json"));
 }
 
+QString BrowserController::sortKey() const {
+    return m_model->sortKey();
+}
+
+bool BrowserController::sortDescending() const {
+    return m_model->sortDescending();
+}
+
+void BrowserController::sortBy(const QString &key) {
+    const bool same = key == m_model->sortKey();
+    const bool descending = same ? !m_model->sortDescending() : key != QLatin1String("name");
+    // The selection is kept by path: it follows the files to their new rows
+    const QStringList selected = selectedPaths();
+    m_model->setSort(key, descending);
+    setSelectedPaths(selected);
+    emit sortChanged();
+    saveSettings();
+}
+
 void BrowserController::loadSettings() {
     QFile f(settingsPath());
     if (!f.open(QIODevice::ReadOnly))
@@ -1380,6 +1437,8 @@ void BrowserController::loadSettings() {
         m_soundsEnabled = obj.value(QStringLiteral("soundsEnabled")).toBool();
     if (obj.contains(QStringLiteral("iconSizeStep")))
         m_iconSizeStep = qBound(obj.value(QStringLiteral("iconSizeStep")).toInt(2), 0, 4);
+    if (obj.contains(QStringLiteral("sortKey")))
+        m_model->setSort(obj.value(QStringLiteral("sortKey")).toString(), obj.value(QStringLiteral("sortDescending")).toBool());
     m_pinnedPlaces.clear();
     const QJsonArray pinned = obj.value(QStringLiteral("pinnedPlaces")).toArray();
     for (const QJsonValue &v : pinned) {
@@ -1414,6 +1473,8 @@ void BrowserController::saveSettings() const {
     obj.insert(QStringLiteral("showNewFolderButton"), m_showNewFolderButton);
     obj.insert(QStringLiteral("soundsEnabled"), m_soundsEnabled);
     obj.insert(QStringLiteral("iconSizeStep"), m_iconSizeStep);
+    obj.insert(QStringLiteral("sortKey"), m_model->sortKey());
+    obj.insert(QStringLiteral("sortDescending"), m_model->sortDescending());
     QJsonArray pinned;
     for (const QString &p : m_pinnedPlaces)
         pinned.append(p);

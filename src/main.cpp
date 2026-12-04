@@ -23,7 +23,6 @@
 #include <QGuiApplication>
 #include <QLocale>
 #include <QIcon>
-#include <QKeyEvent>
 #include <QKeySequence>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -208,7 +207,8 @@ int main(int argc, char *argv[]) {
     const QStringList args = parser.positionalArguments();
     if (!pickCurrent.isEmpty() && QFileInfo(pickCurrent).isDir())
         browser.navigate(pickCurrent);
-    else if (!args.isEmpty())
+    // A network address (seeker ftp://…) is connected to once the window is up, so it can ask for an account
+    else if (!args.isEmpty() && !Devices::isRemoteAddress(args.first()))
         browser.navigate(args.first());
 
     QQmlApplicationEngine engine;
@@ -228,6 +228,8 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 1;
+    if (pickCurrent.isEmpty() && !args.isEmpty() && Devices::isRemoteAddress(args.first()))
+        devices.openAddress(args.first());
 
     // Development: SEEKER_SHOT=<file.png> saves the window after SEEKER_SHOT_DELAY ms (2500) and quits, for checking
     // the UI headless (QT_QPA_PLATFORM=offscreen, with its own XDG_CONFIG_HOME so no setting is touched)

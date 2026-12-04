@@ -30,7 +30,7 @@ Item {
         { keys: ["Ctrl+D"], when: "name", run: () => Browser.duplicateSelection() },
         { keys: ["Ctrl+1"], when: "name", run: () => Browser.viewMode = "list" },
         { keys: ["Ctrl+2"], when: "name", run: () => Browser.viewMode = "grid" },
-        { keys: ["Return", "Enter"], when: "go", run: () => root.openSelection() },
+        { keys: ["Return", "Enter"], when: "open", run: () => root.openSelection() },
         { keys: ["Escape"], when: "pick", run: () => Pick.cancel() },
         // Quick Look, like Finder
         { keys: ["Space"], when: "look", run: () => win.toggleQuickLook() }
@@ -43,6 +43,8 @@ Item {
         case "edit": return root.editEnabled
         case "delete": return root.editEnabled && !win.addressEditing
         case "go": return naming && !win.navBusy
+        // Not while typing an address or an account: a shortcut takes the key before the field, and Enter there goes to it
+        case "open": return naming && !win.navBusy && !win.addressEditing && !win.credentialsOpen
         case "pick": return Pick.active && naming && !QuickLook.open
         case "look": return root.navEnabled || QuickLook.open
         default: return naming
