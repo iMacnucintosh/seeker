@@ -16,6 +16,8 @@ Item {
     property string sizeText: ""
     property string modifiedText: ""
     property bool selected: false
+    // Every other row, faintly tinted, so the eye follows a row across to its size and date
+    property bool striped: false
     property string uriPayload: ""
     property bool dragging: false
     property bool dropHover: false
@@ -62,7 +64,8 @@ Item {
         anchors.rightMargin: 4
         radius: 8 + root.dropGrow * 6
         color: root.dropHover ? Qt.alpha(Theme.primary, 0.18)
-             : root.selected ? Theme.secondaryContainer : "transparent"
+             : root.selected ? Theme.secondaryContainer
+             : root.striped ? Qt.alpha(Theme.onSurface, 0.04) : "transparent"
         border.width: root.dropGrow > 0.05 ? 1 : 0
         border.color: Qt.alpha(Theme.primary, 0.5 * root.dropGrow)
     }
@@ -194,6 +197,12 @@ Item {
                     Browser.selectedPaths = [root.path]
                 const g = mapToGlobal(mouse.x, mouse.y)
                 root.contextMenuRequested(g.x, g.y)
+                return
+            }
+            // Shift: from the last item clicked up to this one (Ctrl+Shift adds that range to the selection)
+            if (mouse.modifiers & Qt.ShiftModifier) {
+                renameTimer.stop()
+                Browser.selectRangeTo(root.path, (mouse.modifiers & Qt.ControlModifier) !== 0)
                 return
             }
             if (mouse.modifiers & Qt.ControlModifier) {

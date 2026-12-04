@@ -5,6 +5,8 @@
         <file>qml/components/FileContextMenu.qml</file>
         <file>qml/components/KeyBindings.qml</file>
         <file>qml/components/NameDialog.qml</file>
+        <file>qml/components/CredentialsDialog.qml</file>
+        <file>qml/components/SortHeader.qml</file>
         <file>qml/components/EmptyTrashDialog.qml</file>
         <file>qml/components/ModalLayer.qml</file>
         <file>qml/components/SidePlace.qml</file>

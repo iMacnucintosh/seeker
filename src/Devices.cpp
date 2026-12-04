@@ -16,6 +16,9 @@
 #include <QDBusReply>
 #include <QDir>
 #include <QLocale>
+#include <QRegularExpression>
+#include <QUrl>
+#include <unistd.h>
 #include <functional>
 #include <memory>
 
@@ -94,6 +97,14 @@ bool isPhoneScheme(const QString &scheme) {
     return scheme == QLatin1String("mtp") || scheme == QLatin1String("gphoto2") || scheme == QLatin1String("afc");
 }
 
+/// Network places GIO mounts with gvfs (ftp://, sftp://, smb://…): typed in the path bar, browsed through the FUSE folder
+bool isNetworkScheme(const QString &scheme) {
+    static const QStringList schemes = {QStringLiteral("ftp"),  QStringLiteral("ftps"), QStringLiteral("ftpis"), QStringLiteral("sftp"),
+                                        QStringLiteral("smb"),  QStringLiteral("dav"),  QStringLiteral("davs"),  QStringLiteral("afp"),
+                                        QStringLiteral("nfs")};
+    return schemes.contains(scheme);
+}
+
 QString takeString(char *s) {
     const QString out = QString::fromUtf8(s ? s : "");
     g_free(s);
@@ -115,6 +126,25 @@ GVolume *phoneVolume(void *monitor, const QString &uri) {
         }
     }
     g_list_free_full(volumes, g_object_unref);
+    return found;
+}
+
+/// A mount with no volume (a network place) whose root is `uri` (a new reference, or nullptr).
+GMount *networkMount(void *monitor, const QString &uri) {
+    GMount *found = nullptr;
+    GList *mounts = g_volume_monitor_get_mounts(G_VOLUME_MONITOR(monitor));
+    for (GList *l = mounts; l; l = l->next) {
+        GMount *m = G_MOUNT(l->data);
+        if (found)
+            continue;
+        GFile *root = g_mount_get_root(m);
+        char *rootUri = g_file_get_uri(root);
+        g_object_unref(root);
+        if (QString::fromUtf8(rootUri) == uri)
+            found = G_MOUNT(g_object_ref(m));
+        g_free(rootUri);
+    }
+    g_list_free_full(mounts, g_object_unref);
     return found;
 }
 
@@ -278,6 +308,34 @@ QVariantList Devices::phones() const {
         };
     }
     g_list_free_full(volumes, g_object_unref);
+
+    // Network places mounted from the path bar (or by another app): they have no volume, only a mount
+    GList *mounts = g_volume_monitor_get_mounts(G_VOLUME_MONITOR(m_monitor));
+    for (GList *l = mounts; l; l = l->next) {
+        GMount *m = G_MOUNT(l->data);
+        if (GVolume *v = g_mount_get_volume(m)) {
+            g_object_unref(v);
+            continue;
+        }
+        GFile *root = g_mount_get_root(m);
+        const QString scheme = takeString(g_file_get_uri_scheme(root));
+        const QString uri = takeString(g_file_get_uri(root));
+        g_object_unref(root);
+        const QString path = mountPath(m);
+        if (!isNetworkScheme(scheme) || path.isEmpty())
+            continue;
+        list << QVariantMap{
+            {QStringLiteral("id"), QStringLiteral("net:") + uri},
+            {QStringLiteral("label"), takeString(g_mount_get_name(m))},
+            {QStringLiteral("symbol"), QStringLiteral("lan")},
+            {QStringLiteral("path"), path},
+            {QStringLiteral("mounted"), true},
+            {QStringLiteral("internal"), false},
+            {QStringLiteral("canEject"), true},
+            {QStringLiteral("drive"), QString()},
+        };
+    }
+    g_list_free_full(mounts, g_object_unref);
     return list;
 }
 
@@ -312,14 +370,15 @@ void Devices::openPhone(const QString &uri) {
 
 void Devices::ejectPhone(const QString &uri, const QString &label) {
     GVolume *v = phoneVolume(m_monitor, uri);
-    GMount *mount = v ? g_volume_get_mount(v) : nullptr;
+    GMount *mount = v ? g_volume_get_mount(v) : networkMount(m_monitor, uri);
     if (v)
         g_object_unref(v);
+    const bool network = !v;
     if (!mount) {
         emit ejected(label);
         return;
     }
-    struct Ctx { Devices *self; QString label; };
+    struct Ctx { Devices *self; QString label; bool network; };
     g_mount_unmount_with_operation(mount, G_MOUNT_UNMOUNT_NONE, nullptr, nullptr,
                                    [](GObject *source, GAsyncResult *res, gpointer data) {
                                        std::unique_ptr<Ctx> ctx(static_cast<Ctx *>(data));
@@ -331,9 +390,12 @@ void Devices::ejectPhone(const QString &uri, const QString &label) {
                                            return;
                                        }
                                        ctx->self->m_debounce.start();
-                                       emit ctx->self->ejected(ctx->label);
+                                       if (ctx->network)
+                                           emit ctx->self->disconnected(ctx->label);
+                                       else
+                                           emit ctx->self->ejected(ctx->label);
                                    },
-                                   new Ctx{this, label});
+                                   new Ctx{this, label, network});
     g_object_unref(mount);
 }
 
@@ -390,7 +452,7 @@ void Devices::eject(const QString &id) {
         return;
     const QString drive = d.value("drive").toString();
     const QString label = d.value("label").toString();
-    if (id.startsWith(QLatin1String("gio:"))) {
+    if (id.startsWith(QLatin1String("gio:")) || id.startsWith(QLatin1String("net:"))) {
         ejectPhone(id.mid(4), label);
         return;
     }
@@ -444,4 +506,175 @@ void Devices::eject(const QString &id) {
                       }
                   });
     }
+}
+
+// ---- Network places typed in the path bar ----------------------------------------------------------------------
+
+namespace {
+
+struct RemoteCtx {
+    Devices *self;
+    GFile *file;
+    QString address;
+    int generation;
+};
+
+/// Where `file` is browsable: its folder under gvfs's FUSE mount ("" if FUSE is not running).
+QString fusePath(GFile *file) {
+    return takeString(g_file_get_path(file));
+}
+
+} // namespace
+
+bool Devices::isRemoteAddress(const QString &text) {
+    static const QRegularExpression re(QStringLiteral("^([a-z][a-z0-9+.-]*)://\\S+$"), QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpressionMatch m = re.match(text.trimmed());
+    return m.hasMatch() && isNetworkScheme(m.captured(1).toLower());
+}
+
+void Devices::onAskPassword(void *op, const QString &user, bool anonymousAllowed) {
+    // A connection given up for a newer one: let it go
+    if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(op), "seeker-generation")) != m_generation) {
+        g_mount_operation_reply(G_MOUNT_OPERATION(op), G_MOUNT_OPERATION_ABORTED);
+        return;
+    }
+    // A server that allows it is tried without an account first (most phone FTP apps); a second
+    // ask means that did not work, or the password was wrong
+    if (anonymousAllowed && !m_triedAnonymous) {
+        m_triedAnonymous = true;
+        g_mount_operation_set_anonymous(G_MOUNT_OPERATION(op), TRUE);
+        g_mount_operation_reply(G_MOUNT_OPERATION(op), G_MOUNT_OPERATION_HANDLED);
+        return;
+    }
+    const bool retry = m_askedOnce;
+    m_askedOnce = true;
+    m_pendingOp = g_object_ref(op);
+    qInfo("Seeker: %s asks for an account", qPrintable(m_remoteHost));
+    emit credentialsRequested(m_remoteHost, user, retry);
+}
+
+void Devices::answerCredentials(const QString &user, const QString &password) {
+    if (!m_pendingOp)
+        return;
+    GMountOperation *op = G_MOUNT_OPERATION(m_pendingOp);
+    m_pendingOp = nullptr;
+    g_mount_operation_set_anonymous(op, FALSE);
+    g_mount_operation_set_username(op, user.toUtf8().constData());
+    g_mount_operation_set_password(op, password.toUtf8().constData());
+    // Kept only while the session lasts: no keyring needed
+    g_mount_operation_set_password_save(op, G_PASSWORD_SAVE_FOR_SESSION);
+    g_mount_operation_reply(op, G_MOUNT_OPERATION_HANDLED);
+    g_object_unref(op);
+}
+
+void Devices::cancelCredentials() {
+    if (!m_pendingOp)
+        return;
+    GMountOperation *op = G_MOUNT_OPERATION(m_pendingOp);
+    m_pendingOp = nullptr;
+    g_mount_operation_reply(op, G_MOUNT_OPERATION_ABORTED);
+    g_object_unref(op);
+}
+
+void Devices::openAddress(const QString &text) {
+    const QString address = text.trimmed();
+    qInfo("Seeker: connecting to %s", qPrintable(address));
+    // A new address replaces one still connecting (a server that never answered, a dialog left open)
+    cancelCredentials();
+    ++m_generation;
+    if (m_connecting) {
+        m_connecting = false;
+        emit connectingChanged();
+    }
+    GFile *file = g_file_new_for_uri(address.toUtf8().constData());
+
+    // Already connected: straight there
+    if (GMount *mount = g_file_find_enclosing_mount(file, nullptr, nullptr)) {
+        g_object_unref(mount);
+        const QString path = fusePath(file);
+        g_object_unref(file);
+        if (path.isEmpty())
+            emit errorOccurred(QCoreApplication::translate("Seeker", "Could not connect to %1: %2")
+                                   .arg(address, QCoreApplication::translate("Seeker", "the gvfs FUSE folder is not available")));
+        else
+            emit opened(path);
+        return;
+    }
+
+    GUri *uri = g_uri_parse(address.toUtf8().constData(), G_URI_FLAGS_NONE, nullptr);
+    m_remoteHost = uri && g_uri_get_host(uri) ? QString::fromUtf8(g_uri_get_host(uri)) : address;
+    if (uri) {
+        if (g_uri_get_port(uri) > 0)
+            m_remoteHost += QLatin1Char(':') + QString::number(g_uri_get_port(uri));
+        g_uri_unref(uri);
+    }
+    m_triedAnonymous = false;
+    m_askedOnce = false;
+    m_address = address;
+    m_connecting = true;
+    emit connectingChanged();
+
+    GMountOperation *op = g_mount_operation_new();
+    g_object_set_data(G_OBJECT(op), "seeker-generation", GINT_TO_POINTER(m_generation));
+    g_signal_connect(op, "ask-password",
+                     G_CALLBACK(+[](GMountOperation *op, const char *, const char *defaultUser, const char *, GAskPasswordFlags flags,
+                                    gpointer self) {
+                         // GIO's own handler runs after this one and would answer "unhandled" while the dialog is open
+                         g_signal_stop_emission_by_name(op, "ask-password");
+                         static_cast<Devices *>(self)->onAskPassword(op, QString::fromUtf8(defaultUser ? defaultUser : ""),
+                                                                     flags & G_ASK_PASSWORD_ANONYMOUS_SUPPORTED);
+                     }),
+                     this);
+    // Questions (an unknown certificate…) are not answered blindly
+    g_signal_connect(op, "ask-question", G_CALLBACK(+[](GMountOperation *op, const char *, const char **, gpointer) {
+                         g_signal_stop_emission_by_name(op, "ask-question");
+                         g_mount_operation_reply(op, G_MOUNT_OPERATION_ABORTED);
+                     }),
+                     nullptr);
+
+    g_file_mount_enclosing_volume(
+        file, G_MOUNT_MOUNT_NONE, op, nullptr,
+        [](GObject *source, GAsyncResult *res, gpointer data) {
+            std::unique_ptr<RemoteCtx> ctx(static_cast<RemoteCtx *>(data));
+            Devices *self = ctx->self;
+            GError *error = nullptr;
+            const bool ok = g_file_mount_enclosing_volume_finish(G_FILE(source), res, &error)
+                            || g_error_matches(error, G_IO_ERROR, G_IO_ERROR_ALREADY_MOUNTED);
+            const bool cancelled = !ok && g_error_matches(error, G_IO_ERROR, G_IO_ERROR_FAILED_HANDLED);
+            const QString message = QString::fromUtf8(error ? error->message : "");
+            g_clear_error(&error);
+            qInfo("Seeker: %s: %s", qPrintable(ctx->address), ok ? "connected" : qPrintable(message));
+            if (ctx->generation != self->m_generation) {
+                g_object_unref(ctx->file);
+                return;
+            }
+            self->cancelCredentials();
+            const QString path = ok ? fusePath(ctx->file) : QString();
+            g_object_unref(ctx->file);
+            if (ok && !path.isEmpty()) {
+                self->m_debounce.start();
+                emit self->opened(path);
+            } else if (!cancelled) {
+                const QString reason = ok ? QCoreApplication::translate("Seeker", "the gvfs FUSE folder is not available") : message;
+                emit self->errorOccurred(QCoreApplication::translate("Seeker", "Could not connect to %1: %2").arg(ctx->address, reason));
+            }
+            // After opening it: the path bar goes from "Connecting to…" straight to the address
+            self->m_connecting = false;
+            emit self->connectingChanged();
+        },
+        new RemoteCtx{this, file, address, m_generation});
+    g_object_unref(op);
+}
+
+QString Devices::remoteAddress(const QString &path) const {
+    // gvfs maps its FUSE folder back to the address (/run/user/1000/gvfs/ftp:host=…,port=…/x → ftp://…/x)
+    static const QString fuseRoot = QStringLiteral("/run/user/%1/gvfs/").arg(getuid());
+    if (!path.startsWith(fuseRoot))
+        return {};
+    GFile *file = g_file_new_for_path(path.toUtf8().constData());
+    QString uri = takeString(g_file_get_uri(file));
+    g_object_unref(file);
+    if (uri.startsWith(QLatin1String("file:")))
+        return {};
+    return QUrl::fromPercentEncoding(uri.toUtf8());
 }

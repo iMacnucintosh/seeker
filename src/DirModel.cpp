@@ -3,6 +3,9 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <algorithm>
+
+#include <QCollator>
 #include <QHash>
 #include <QLocale>
 #include <QMimeDatabase>
@@ -67,6 +70,45 @@ void DirModel::setShowHidden(bool show) {
     emit pathChanged();
 }
 
+void DirModel::setSort(const QString &key, bool descending) {
+    const QString k = (key == QLatin1String("size") || key == QLatin1String("modified")) ? key : QStringLiteral("name");
+    if (k == m_sortKey && descending == m_sortDescending)
+        return;
+    m_sortKey = k;
+    m_sortDescending = descending;
+    emit sortChanged();
+    if (!m_path.isEmpty()) {
+        // Same files, another order: no need to read the folder again
+        beginResetModel();
+        sortEntries(m_entries);
+        endResetModel();
+    }
+}
+
+void DirModel::sortEntries(QVector<DirEntry> &entries) const {
+    // Natural and case-insensitive, as people read names: foto2 before foto10
+    QCollator collator;
+    collator.setNumericMode(true);
+    collator.setCaseSensitivity(Qt::CaseInsensitive);
+    const bool desc = m_sortDescending;
+    const int key = m_sortKey == QLatin1String("size") ? 1 : m_sortKey == QLatin1String("modified") ? 2 : 0;
+    std::stable_sort(entries.begin(), entries.end(), [&](const DirEntry &a, const DirEntry &b) {
+        if (a.isDir != b.isDir)
+            return a.isDir;
+        // Folders have no size of their own: A→Z among themselves, whichever way the sizes go
+        if (key == 1 && a.isDir)
+            return collator.compare(a.name, b.name) < 0;
+        int c = 0;
+        if (key == 1)
+            c = a.size < b.size ? -1 : a.size > b.size ? 1 : 0;
+        else if (key == 2)
+            c = a.modified < b.modified ? -1 : a.modified > b.modified ? 1 : 0;
+        if (c == 0)
+            c = collator.compare(a.name, b.name);
+        return desc ? c > 0 : c < 0;
+    });
+}
+
 void DirModel::reload() {
     m_syncTimer.stop();
     m_settleTimer.stop();
@@ -88,6 +130,21 @@ void DirModel::sync() {
     inFresh.reserve(fresh.size());
     for (int i = 0; i < fresh.size(); ++i)
         inFresh.insert(fresh.at(i).path, i);
+
+    // A file that changed moved (sorted by size or date): the rows below assume the order holds, so read it whole
+    {
+        int last = -1;
+        for (const DirEntry &e : std::as_const(m_entries)) {
+            const int at = inFresh.value(e.path, -1);
+            if (at < 0)
+                continue;
+            if (at < last) {
+                reload();
+                return;
+            }
+            last = at;
+        }
+    }
 
     // Rows that are gone, from the end so the indexes hold
     for (int i = m_entries.size() - 1; i >= 0; --i) {
@@ -140,7 +197,7 @@ QVector<DirEntry> DirModel::scan(const QVector<DirEntry> &known) const {
     for (const DirEntry &k : known)
         byPath.insert(k.path, &k);
 
-    const auto infos = dir.entryInfoList(filters, QDir::DirsFirst | QDir::Name | QDir::IgnoreCase);
+    const auto infos = dir.entryInfoList(filters, QDir::NoSort);
     QMimeDatabase mimeDb;
     out.reserve(infos.size());
     for (const QFileInfo &fi : infos) {
@@ -174,6 +231,7 @@ QVector<DirEntry> DirModel::scan(const QVector<DirEntry> &known) const {
         }
         out.push_back(std::move(e));
     }
+    sortEntries(out);
     return out;
 }
 

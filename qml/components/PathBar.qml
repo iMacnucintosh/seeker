@@ -47,7 +47,7 @@ Rectangle {
 
     function beginEdit() {
         editing = true
-        field.text = Browser.currentPath
+        field.text = Devices.remoteAddress(Browser.currentPath) || Browser.currentPath
         highlight = -1
         Qt.callLater(() => {
             field.forceActiveFocus()
@@ -69,6 +69,11 @@ Rectangle {
         cancelEdit()
         if (!raw.length)
             return
+        // ftp://, sftp://, smb://…: connect first, then browse it (Devices.opened)
+        if (Devices.isRemoteAddress(raw)) {
+            Devices.openAddress(raw)
+            return
+        }
         Browser.navigate(raw)
     }
 
@@ -78,7 +83,8 @@ Rectangle {
             highlight = -1
             return
         }
-        suggestions = Browser.pathSuggestions(field.text, 14)
+        // A network address has no folders to suggest until it is connected
+        suggestions = field.text.indexOf("://") > 0 ? [] : Browser.pathSuggestions(field.text, 14)
         if (highlight >= suggestions.length)
             highlight = suggestions.length ? 0 : -1
     }
@@ -128,8 +134,10 @@ Rectangle {
         anchors.leftMargin: 16
         anchors.rightMargin: 16 + root.refreshSlot
         verticalAlignment: Text.AlignVCenter
-        text: Browser.displayPath
-        color: Theme.onSurface
+        // A network place shows its address (ftp://…), not gvfs's folder; while connecting, which one
+        text: root.connectingTo ? qsTr("Connecting to %1").arg(root.connectingTo)
+                                : (Devices.remoteAddress(Browser.currentPath) || Browser.displayPath)
+        color: root.connectingTo ? Theme.onSurfaceVariant : Theme.onSurface
         elide: Text.ElideMiddle
         visible: !root.editing
     }
@@ -378,9 +386,27 @@ Rectangle {
     Connections {
         target: Browser
         function onPathChanged() {
+            root.connectingTo = ""
+            root.arriving = false
             if (!root.editing)
                 return
             root.cancelEdit()
+        }
+    }
+
+    // "Connecting to …" stays until the folder is shown (Seeker fades the view out before it navigates)
+    property string connectingTo: ""
+    property bool arriving: false
+    Connections {
+        target: Devices
+        function onConnectingChanged() {
+            if (Devices.connecting)
+                root.connectingTo = Devices.connectingTo
+            else if (!root.arriving)
+                root.connectingTo = ""
+        }
+        function onOpened() {
+            root.arriving = root.connectingTo.length > 0
         }
     }
 }

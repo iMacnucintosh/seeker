@@ -24,6 +24,9 @@ class BrowserController : public QObject {
     Q_PROPERTY(bool hasClipboard READ hasClipboard NOTIFY clipboardChanged)
     Q_PROPERTY(bool clipboardIsCut READ clipboardIsCut NOTIFY clipboardChanged)
     Q_PROPERTY(QString viewMode READ viewMode WRITE setViewMode NOTIFY viewModeChanged)
+    /// The order of the folder (DirModel), kept in the settings: name | size | modified
+    Q_PROPERTY(QString sortKey READ sortKey NOTIFY sortChanged)
+    Q_PROPERTY(bool sortDescending READ sortDescending NOTIFY sortChanged)
     Q_PROPERTY(bool showImagePreviews READ showImagePreviews WRITE setShowImagePreviews NOTIFY showImagePreviewsChanged)
     /// Dolphin-style 2×2 image mosaic on folder icons (grid view).
     Q_PROPERTY(bool showFolderPreviews READ showFolderPreviews WRITE setShowFolderPreviews NOTIFY showFolderPreviewsChanged)
@@ -68,6 +71,11 @@ public:
     bool clipboardIsCut() const { return m_clipboardCut; }
     QString viewMode() const { return m_viewMode; }
     void setViewMode(const QString &mode);
+    QString sortKey() const;
+    bool sortDescending() const;
+    /// By that column; the one already in use flips its direction (a new one starts as people expect: names
+    /// A→Z, sizes and dates the biggest and newest first)
+    Q_INVOKABLE void sortBy(const QString &key);
     bool showImagePreviews() const { return m_showImagePreviews; }
     void setShowImagePreviews(bool show);
     bool showFolderPreviews() const { return m_showFolderPreviews; }
@@ -155,6 +163,9 @@ public:
     Q_INVOKABLE int currentIndex() const;
     Q_INVOKABLE QString pathAt(int index) const;
     Q_INVOKABLE void selectIndex(int index);
+    /// Shift+click: everything from the last item clicked without Shift (the anchor) to `path`; with `add`
+    /// (Ctrl+Shift) on top of what was already selected.
+    Q_INVOKABLE void selectRangeTo(const QString &path, bool add = false);
     Q_INVOKABLE void moveSelection(int delta);
     Q_INVOKABLE void openSelection();
 
@@ -164,6 +175,7 @@ signals:
     void selectionChanged();
     void clipboardChanged();
     void viewModeChanged();
+    void sortChanged();
     void showImagePreviewsChanged();
     void showFolderPreviewsChanged();
     void folderPreviewsChanged();
@@ -236,6 +248,9 @@ private:
     QStringList m_history;
     int m_historyIndex = -1;
     QStringList m_selected;
+    // Where a Shift+click range starts: the last item picked on its own
+    QString m_anchor;
+    int rowOf(const QString &path) const;
     QStringList m_clipboard;
     bool m_clipboardCut = false;
     QString m_viewMode = QStringLiteral("grid");

@@ -25,6 +25,9 @@ class DirModel : public QAbstractListModel {
     Q_PROPERTY(QString path READ path WRITE setPath NOTIFY pathChanged)
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
     Q_PROPERTY(bool showHidden READ showHidden WRITE setShowHidden NOTIFY showHiddenChanged)
+    /// name | size | modified; folders always go first
+    Q_PROPERTY(QString sortKey READ sortKey NOTIFY sortChanged)
+    Q_PROPERTY(bool sortDescending READ sortDescending NOTIFY sortChanged)
 
 public:
     enum Roles {
@@ -47,6 +50,9 @@ public:
     void setPath(const QString &path);
     bool showHidden() const { return m_showHidden; }
     void setShowHidden(bool show);
+    QString sortKey() const { return m_sortKey; }
+    bool sortDescending() const { return m_sortDescending; }
+    void setSort(const QString &key, bool descending);
 
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role) const override;
@@ -58,6 +64,7 @@ signals:
     void pathChanged();
     void countChanged();
     void showHiddenChanged();
+    void sortChanged();
 
 private:
     void reload();
@@ -78,6 +85,9 @@ private:
 
     QString m_path;
     bool m_showHidden = false;
+    QString m_sortKey = QStringLiteral("name");
+    bool m_sortDescending = false;
+    void sortEntries(QVector<DirEntry> &entries) const;
     QVector<DirEntry> m_entries;
     QFileIconProvider m_icons;
 };

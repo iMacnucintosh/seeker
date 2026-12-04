@@ -178,6 +178,12 @@ Item {
                 root.contextMenuRequested(g.x, g.y)
                 return
             }
+            // Shift: from the last item clicked up to this one (Ctrl+Shift adds that range to the selection)
+            if (mouse.modifiers & Qt.ShiftModifier) {
+                renameTimer.stop()
+                Browser.selectRangeTo(root.path, (mouse.modifiers & Qt.ControlModifier) !== 0)
+                return
+            }
             if (mouse.modifiers & Qt.ControlModifier) {
                 renameTimer.stop()
                 const paths = Browser.selectedPaths.slice()
