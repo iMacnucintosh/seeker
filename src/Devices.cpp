@@ -15,6 +15,12 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusReply>
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSaveFile>
 #include <QLocale>
 #include <QRegularExpression>
 #include <QUrl>
@@ -105,6 +111,25 @@ bool isNetworkScheme(const QString &scheme) {
     return schemes.contains(scheme);
 }
 
+/// The recent network places Seeker keeps (addresses and names only: never an account)
+QString recentServersFile() {
+    return QDir::home().filePath(QStringLiteral(".local/state/seeker/network-places.json"));
+}
+
+constexpr int kRecentServers = 6;
+// A server that does not take a connection within this long counts as not answering
+constexpr int kServerCheckTimeoutSec = 8;
+
+/// The port a network scheme uses when the address names none
+guint16 defaultPort(const QString &scheme) {
+    static const QHash<QString, guint16> ports{
+        {QStringLiteral("ftp"), 21},  {QStringLiteral("ftps"), 990}, {QStringLiteral("ftpis"), 21}, {QStringLiteral("sftp"), 22},
+        {QStringLiteral("ssh"), 22},  {QStringLiteral("smb"), 445},  {QStringLiteral("dav"), 80},
+        {QStringLiteral("davs"), 443}, {QStringLiteral("afp"), 548}, {QStringLiteral("nfs"), 2049},
+    };
+    return ports.value(scheme, 0);
+}
+
 QString takeString(char *s) {
     const QString out = QString::fromUtf8(s ? s : "");
     g_free(s);
@@ -182,6 +207,12 @@ Devices::Devices(QObject *parent)
     m_monitor = g_volume_monitor_get();
     for (const char *signal : {"volume-added", "volume-removed", "volume-changed", "mount-added", "mount-removed", "mount-changed"})
         g_signal_connect(m_monitor, signal, G_CALLBACK(onMonitorChange), &m_debounce);
+
+    // Connected network places whose server went away (a phone off the Wi-Fi…) would stay listed and hang whatever
+    // opens them: check them now and then
+    m_serverCheck.setInterval(30000);
+    connect(&m_serverCheck, &QTimer::timeout, this, &Devices::checkServers);
+    m_serverCheck.start();
 
     // After the window shows: the first call may start the UDisks2 service
     QTimer::singleShot(0, this, &Devices::refresh);
@@ -310,6 +341,7 @@ QVariantList Devices::phones() const {
     g_list_free_full(volumes, g_object_unref);
 
     // Network places mounted from the path bar (or by another app): they have no volume, only a mount
+    QStringList connected;
     GList *mounts = g_volume_monitor_get_mounts(G_VOLUME_MONITOR(m_monitor));
     for (GList *l = mounts; l; l = l->next) {
         GMount *m = G_MOUNT(l->data);
@@ -334,9 +366,117 @@ QVariantList Devices::phones() const {
             {QStringLiteral("canEject"), true},
             {QStringLiteral("drive"), QString()},
         };
+        connected << uri;
     }
     g_list_free_full(mounts, g_object_unref);
+
+    // Recent servers that are not connected: a click connects again
+    for (const QVariant &v : recentServers()) {
+        const QVariantMap r = v.toMap();
+        const QString address = r.value(QStringLiteral("address")).toString();
+        if (address.isEmpty() || connected.contains(address))
+            continue;
+        list << QVariantMap{
+            {QStringLiteral("id"), QStringLiteral("recent:") + address},
+            {QStringLiteral("label"), r.value(QStringLiteral("label")).toString()},
+            {QStringLiteral("symbol"), QStringLiteral("lan")},
+            {QStringLiteral("path"), QString()},
+            {QStringLiteral("mounted"), false},
+            {QStringLiteral("internal"), false},
+            {QStringLiteral("canEject"), false},
+            {QStringLiteral("canForget"), true},
+            {QStringLiteral("drive"), QString()},
+        };
+    }
     return list;
+}
+
+QVariantList Devices::recentServers() const {
+    QFile f(recentServersFile());
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    return QJsonDocument::fromJson(f.readAll()).array().toVariantList();
+}
+
+static void saveRecentServers(const QVariantList &list) {
+    QDir().mkpath(QFileInfo(recentServersFile()).absolutePath());
+    QSaveFile f(recentServersFile());
+    if (!f.open(QIODevice::WriteOnly))
+        return;
+    f.write(QJsonDocument(QJsonArray::fromVariantList(list)).toJson(QJsonDocument::Compact));
+    f.commit();
+}
+
+void Devices::rememberServer(const QString &address, const QString &label) {
+    QVariantList list{QVariantMap{{QStringLiteral("address"), address}, {QStringLiteral("label"), label}}};
+    for (const QVariant &v : recentServers()) {
+        if (v.toMap().value(QStringLiteral("address")).toString() != address && list.size() < kRecentServers)
+            list << v;
+    }
+    saveRecentServers(list);
+}
+
+void Devices::forgetServer(const QString &address) {
+    QVariantList list;
+    for (const QVariant &v : recentServers()) {
+        if (v.toMap().value(QStringLiteral("address")).toString() != address)
+            list << v;
+    }
+    saveRecentServers(list);
+    m_debounce.start();
+}
+
+void Devices::checkServers() {
+    if (!m_monitor)
+        return;
+    GList *mounts = g_volume_monitor_get_mounts(G_VOLUME_MONITOR(m_monitor));
+    for (GList *l = mounts; l; l = l->next) {
+        GMount *m = G_MOUNT(l->data);
+        if (GVolume *v = g_mount_get_volume(m)) {
+            g_object_unref(v);
+            continue;
+        }
+        GFile *root = g_mount_get_root(m);
+        const QString scheme = takeString(g_file_get_uri_scheme(root));
+        if (!isNetworkScheme(scheme)) {
+            g_object_unref(root);
+            continue;
+        }
+        // gvfs answers its root from a cache: ask the server itself whether it still takes a connection
+        const QString address = takeString(g_file_get_uri(root));
+        struct Ctx { Devices *self; QString address; };
+        GSocketClient *client = g_socket_client_new();
+        g_socket_client_set_timeout(client, kServerCheckTimeoutSec);
+        g_socket_client_connect_to_uri_async(
+            client, address.toUtf8().constData(), defaultPort(scheme), nullptr,
+            [](GObject *source, GAsyncResult *res, gpointer data) {
+                std::unique_ptr<Ctx> ctx(static_cast<Ctx *>(data));
+                GError *error = nullptr;
+                GSocketConnection *conn = g_socket_client_connect_to_uri_finish(G_SOCKET_CLIENT(source), res, &error);
+                g_clear_error(&error);
+                g_object_unref(source);
+                Devices *self = ctx->self;
+                if (conn) {
+                    g_io_stream_close(G_IO_STREAM(conn), nullptr, nullptr);
+                    g_object_unref(conn);
+                    self->m_serverFailures.remove(ctx->address);
+                    return;
+                }
+                if (++self->m_serverFailures[ctx->address] < 2)
+                    return;
+                self->m_serverFailures.remove(ctx->address);
+                qInfo("Seeker: %s does not answer: disconnecting it", qPrintable(ctx->address));
+                // Forced: the server cannot be asked to let go
+                if (GMount *mount = networkMount(self->m_monitor, ctx->address)) {
+                    g_mount_unmount_with_operation(mount, G_MOUNT_UNMOUNT_FORCE, nullptr, nullptr, nullptr, nullptr);
+                    g_object_unref(mount);
+                }
+                self->m_debounce.start();
+            },
+            new Ctx{this, address});
+        g_object_unref(root);
+    }
+    g_list_free_full(mounts, g_object_unref);
 }
 
 void Devices::openPhone(const QString &uri) {
@@ -436,6 +576,10 @@ void Devices::open(const QString &id) {
         openPhone(id.mid(4));
         return;
     }
+    if (id.startsWith(QLatin1String("recent:"))) {
+        openAddress(id.mid(7));
+        return;
+    }
     callAsync(this, id, kFilesystem, QStringLiteral("Mount"), {noOptions()}, [this](const QString &error, const QDBusMessage &reply) {
         if (!error.isEmpty()) {
             emit errorOccurred(QCoreApplication::translate("Seeker", "Could not open the device: %1").arg(error));
@@ -450,6 +594,10 @@ void Devices::eject(const QString &id) {
     const QVariantMap d = find(id);
     if (d.isEmpty())
         return;
+    if (id.startsWith(QLatin1String("recent:"))) {
+        forgetServer(id.mid(7));
+        return;
+    }
     const QString drive = d.value("drive").toString();
     const QString label = d.value("label").toString();
     if (id.startsWith(QLatin1String("gio:")) || id.startsWith(QLatin1String("net:"))) {
@@ -650,14 +798,21 @@ void Devices::openAddress(const QString &text) {
             }
             self->cancelCredentials();
             const QString path = ok ? fusePath(ctx->file) : QString();
-            g_object_unref(ctx->file);
             if (ok && !path.isEmpty()) {
+                // Remembered by its mount (the server's root and the name gvfs gives it), never with the account
+                if (GMount *mount = g_file_find_enclosing_mount(ctx->file, nullptr, nullptr)) {
+                    GFile *root = g_mount_get_root(mount);
+                    self->rememberServer(takeString(g_file_get_uri(root)), takeString(g_mount_get_name(mount)));
+                    g_object_unref(root);
+                    g_object_unref(mount);
+                }
                 self->m_debounce.start();
                 emit self->opened(path);
             } else if (!cancelled) {
                 const QString reason = ok ? QCoreApplication::translate("Seeker", "the gvfs FUSE folder is not available") : message;
                 emit self->errorOccurred(QCoreApplication::translate("Seeker", "Could not connect to %1: %2").arg(ctx->address, reason));
             }
+            g_object_unref(ctx->file);
             // After opening it: the path bar goes from "Connecting to…" straight to the address
             self->m_connecting = false;
             emit self->connectingChanged();

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QDBusMessage>
+#include <QHash>
 #include <QObject>
 #include <QTimer>
 #include <QVariantList>
@@ -11,10 +12,12 @@
 /// volume monitor (gvfs, with gvfs-mtp), which mounts them as a folder under /run/user/<uid>/gvfs. Mounting,
 /// unmounting and ejecting go through UDisks2 too, so no root is needed (polkit decides, as in any file
 /// manager). The list follows devices being plugged, unplugged, mounted and unmounted. Network places typed in the
-/// path bar (ftp://, sftp://, smb://…) are mounted by gvfs too and listed while connected, with a button to disconnect.
+/// path bar (ftp://, sftp://, smb://…) are mounted by gvfs too and listed while connected, with a button to disconnect;
+/// once disconnected they stay as recent servers (one click connects again, the cross forgets it). A connected place
+/// whose server stops answering is disconnected on its own.
 class Devices : public QObject {
     Q_OBJECT
-    /// [{id, label, symbol, path (mount point, "" if not mounted), mounted, internal, canEject}]
+    /// [{id, label, symbol, path (mount point, "" if not mounted), mounted, internal, canEject, canForget}]
     Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged)
     /// Connecting to an address typed in the path bar
     Q_PROPERTY(bool connecting READ connecting NOTIFY connectingChanged)
@@ -63,6 +66,12 @@ private slots:
 
 private:
     void refresh();
+    /// Recent network places (~/.local/state/seeker/network-places.json): [{address, label}], newest first
+    QVariantList recentServers() const;
+    void rememberServer(const QString &address, const QString &label);
+    void forgetServer(const QString &address);
+    /// Asks every connected network place for its root; one that fails twice in a row is disconnected
+    void checkServers();
     QVariantList phones() const;
     QVariantMap find(const QString &id) const;
     void openPhone(const QString &uri);
@@ -70,6 +79,8 @@ private:
 
     QVariantList m_devices;
     QTimer m_debounce;
+    QTimer m_serverCheck;
+    QHash<QString, int> m_serverFailures; // address → checks in a row it did not answer
     bool m_connecting = false;
     int m_generation = 0; // the connection the path bar is waiting for; older ones are ignored
     bool m_triedAnonymous = false;
