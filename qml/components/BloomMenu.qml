@@ -1,9 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Sylenara.Blobs
 
-// Bloom ⋮ menu — visual = Sylenara.Blobs; interaction on Overlay.
+// Bloom ⋮ menu — visual = Sylenara.Blobs when installed (BlobBloom), else a plain panel; interaction on Overlay.
 // One panel MouseArea owns hover+click (per-row MouseAreas stole containsMouse
 // in the gaps, which closed the bloom / dropped the blob background mid-travel).
 Item {
@@ -105,13 +104,6 @@ Item {
     }
 
     // --- Visual bloom (toolbar-local) ---
-    BlobGroup {
-        id: blobGroup
-        color: Theme.popup
-        smoothing: root.corner
-        cornerFill: false
-    }
-
     Rectangle {
         id: crispBtn
         anchors.fill: parent
@@ -122,27 +114,49 @@ Item {
         Behavior on opacity { NumberAnimation { duration: 120 } }
     }
 
-    BlobRect {
+    // What the bloom looks like: the blobs, or a plain panel without them
+    Loader {
         anchors.fill: parent
-        group: blobGroup
-        radius: root.corner
+        z: 1
         opacity: root.open || root.animDriver > 0 ? 1 : 0
-        z: 0
         Behavior on opacity { NumberAnimation { duration: 120 } }
+        Component.onCompleted: {
+            if (BlobsAvailable)
+                setSource("BlobBloom.qml", { target: rect, fromButton: true, radius: root.corner })
+            else
+                sourceComponent = plainLook
+        }
     }
 
-    BlobRect {
+
+    Component {
+        id: plainLook
+        Item {
+            Rectangle {
+                anchors.fill: parent
+                radius: root.corner
+                color: Theme.popup
+            }
+            Rectangle {
+                x: rect.x
+                y: rect.y
+                width: rect.width
+                height: rect.height
+                radius: root.corner
+                color: Theme.popup
+            }
+        }
+    }
+
+    // The bloom's geometry (animated); BlobBloom or the plain panel draws it
+    Item {
         id: rect
         anchors.right: parent.right
         anchors.top: parent.top
         implicitWidth: parent.width
         implicitHeight: parent.height
-        group: blobGroup
-        radius: root.corner
-        deformScale: 0.00001
-        opacity: root.open || root.animDriver > 0 ? 1 : 0
-        z: 1
-        Behavior on opacity { NumberAnimation { duration: 120 } }
+        width: implicitWidth
+        height: implicitHeight
 
         states: State {
             name: "open"
