@@ -222,7 +222,8 @@ Item {
                         active: !!modelData.path && Browser.currentPath === modelData.path
                         // Not mounted: dimmer, until a click mounts it
                         opacity: modelData.mounted ? 1 : 0.72
-                        trailingIcon: modelData.canEject ? "eject" : ""
+                        // Connected: disconnect or eject; a recent server: forget it
+                        trailingIcon: modelData.canEject ? "eject" : modelData.canForget ? "close" : ""
                         onClicked: root.deviceActivated(modelData.id)
                         onTrailingClicked: root.deviceEjectRequested(modelData.id)
                         onActiveChanged: listHost.syncActive()
