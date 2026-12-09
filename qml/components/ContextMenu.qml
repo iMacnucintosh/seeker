@@ -1,8 +1,7 @@
 import QtQuick
 import QtQuick.Controls
-import Sylenara.Blobs
 
-// Bloom context menu — same Sylenara.Blobs morph as BloomMenu ⋮, seeded at the pointer.
+// Bloom context menu — same look as BloomMenu ⋮ (Sylenara.Blobs when installed), seeded at the pointer.
 // Host stays laid out (parked off-screen). Open always blooms from seed to a frozen size so
 // mid-flight reflows / reopen-while-closing cannot stall the blob halfway.
 Item {
@@ -202,25 +201,44 @@ Item {
         opacity: menuRoot.showing || menuRoot._openQueued ? 1 : 0
         clip: true
 
-        BlobGroup {
-            id: blobGroup
-            color: Theme.popup
-            smoothing: menuRoot.corner
-            cornerFill: false
+        // What the bloom looks like: the blobs, or a plain panel without them
+        Loader {
+            anchors.fill: parent
+            z: 0
+            opacity: menuRoot.showing || menuRoot._openQueued ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 120 } }
+            Component.onCompleted: {
+            if (BlobsAvailable)
+                setSource("BlobBloom.qml", { target: rect, radius: menuRoot.corner })
+            else
+                sourceComponent = plainLook
+        }
         }
 
-        BlobRect {
+
+        Component {
+            id: plainLook
+            Item {
+                Rectangle {
+                    x: rect.x
+                    y: rect.y
+                    width: rect.width
+                    height: rect.height
+                    radius: menuRoot.corner
+                    color: Theme.popup
+                }
+            }
+        }
+
+        // The bloom's geometry (animated); BlobBloom or the plain panel draws it
+        Item {
             id: rect
             anchors.left: parent.left
             anchors.top: parent.top
             implicitWidth: menuRoot.seed
             implicitHeight: menuRoot.seed
-            group: blobGroup
-            radius: menuRoot.corner
-            deformScale: 0.00001
-            opacity: menuRoot.showing || menuRoot._openQueued ? 1 : 0
-            z: 0
-            Behavior on opacity { NumberAnimation { duration: 120 } }
+            width: implicitWidth
+            height: implicitHeight
 
             states: State {
                 name: "open"
