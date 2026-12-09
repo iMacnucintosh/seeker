@@ -12,6 +12,7 @@
         <file>qml/components/SidePlace.qml</file>
         <file>qml/components/PlacesRail.qml</file>
         <file>qml/components/BloomMenu.qml</file>
+        <file>qml/components/BlobBloom.qml</file>
         <file>qml/components/ContextMenu.qml</file>
         <file>qml/components/FileRow.qml</file>
         <file>qml/components/FileDetailsRow.qml</file>

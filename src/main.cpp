@@ -223,6 +223,11 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty(QStringLiteral("OpenWith"), &openWith);
     engine.rootContext()->setContextProperty(QStringLiteral("QuickLook"), &quickLook);
     engine.rootContext()->setContextProperty(QStringLiteral("Devices"), &devices);
+    // The liquid menus use Sylenara.Blobs, from the Sylenara shell's plugin; without the shell, plain menus
+    bool blobs = false;
+    for (const QString &dir : engine.importPathList())
+        blobs = blobs || QFileInfo::exists(dir + QStringLiteral("/Sylenara/Blobs/qmldir"));
+    engine.rootContext()->setContextProperty(QStringLiteral("BlobsAvailable"), blobs);
     // Development: with SEEKER_SHOT, SEEKER_SHOT_OPEN names a dialog to open before the screenshot (Main.qml)
     engine.rootContext()->setContextProperty(QStringLiteral("DevShotOpen"), qEnvironmentVariable("SEEKER_SHOT_OPEN"));
     engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
