@@ -37,7 +37,6 @@ ApplicationWindow {
     // empty | item | place (pinned sidebar row)
     property string contextKind: "empty"
     property string placeContextPath: ""
-    readonly property bool dialogOpen: nameDialog.open || ctxMenu.open || iconPicker.open || emptyTrashDialog.open || Properties.open || OpenWith.open || QuickLook.open
     /// Folder path under the drag cursor (view DropAreas inside Grid/List often miss DnD).
     property string dropTargetPath: ""
     property bool navBusy: false
