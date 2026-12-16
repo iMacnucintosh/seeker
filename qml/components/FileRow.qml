@@ -13,6 +13,8 @@ Item {
     // Changes with the file, so its thumbnail is asked for again (see DirModel::VersionRole)
     property string version: ""
     property bool selected: false
+    // Cut and not pasted yet: the icon fades, as it will leave this folder
+    readonly property bool cut: Browser.cutPaths.indexOf(root.path) >= 0
     property string uriPayload: ""
     property bool dragging: false
     property bool dropHover: false
@@ -76,7 +78,10 @@ Item {
             Layout.preferredWidth: root.iconPx
             Layout.preferredHeight: root.iconPx
             Layout.alignment: Qt.AlignVCenter
-            opacity: root.dragging ? 0 : 1
+            // Thumbnail and icon fade together when the file is cut
+            property real cutFade: root.cut ? 0.4 : 1
+            Behavior on cutFade { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            opacity: root.dragging ? 0 : cutFade
             scale: 1 + root.dropGrow * 0.2
             Item {
                 anchors.fill: parent
