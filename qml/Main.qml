@@ -144,7 +144,7 @@ ApplicationWindow {
         const paths = Browser.selectedPaths
         if (Browser.selectionCount !== 1 || !paths.length)
             return
-        nameDialog.begin("rename", paths[0].split("/").pop())
+        nameDialog.begin("rename", paths[0].split("/").pop(), Browser.selectionIsDir)
     }
 
     function beginCreateFolder() {
