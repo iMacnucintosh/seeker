@@ -9,13 +9,28 @@ ModalLayer {
     // rename | create
     property string mode: "rename"
 
-    function begin(mode, name) {
+    // Renaming a file selects only its name, not the extension (as other file managers do): what you type
+    // keeps ".pdf". Folders, names with no extension and hidden files (".bashrc") select it all.
+    function nameLength(name, isDir) {
+        if (isDir)
+            return name.length
+        const lower = name.toLowerCase()
+        for (const ext of [".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst"]) {
+            if (lower.endsWith(ext) && name.length > ext.length)
+                return name.length - ext.length
+        }
+        const dot = name.lastIndexOf(".")
+        return dot > 0 ? dot : name.length
+    }
+
+    function begin(mode, name, isDir) {
         root.mode = mode
         field.text = name
         open = true
+        const end = mode === "rename" ? nameLength(name, isDir === true) : name.length
         Qt.callLater(() => {
             field.forceActiveFocus()
-            field.selectAll()
+            field.select(0, end)
         })
     }
 

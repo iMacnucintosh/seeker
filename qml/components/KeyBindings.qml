@@ -32,6 +32,8 @@ Item {
         { keys: ["Ctrl+2"], when: "name", run: () => Browser.viewMode = "grid" },
         { keys: ["Return", "Enter"], when: "open", run: () => root.openSelection() },
         { keys: ["Escape"], when: "pick", run: () => Pick.cancel() },
+        // Cut files stay marked until pasted: Esc unmarks them
+        { keys: ["Escape"], when: "uncut", run: () => Browser.cancelCut() },
         // Quick Look, like Finder
         { keys: ["Space"], when: "look", run: () => win.toggleQuickLook() }
     ]
@@ -47,6 +49,8 @@ Item {
         case "open": return naming && !win.navBusy && !win.addressEditing && !win.credentialsOpen
         case "pick": return Pick.active && naming && !QuickLook.open
         case "look": return root.navEnabled || QuickLook.open
+        // Not where Esc already means something: the file chooser, Quick Look, a dialog, a menu, the address bar
+        case "uncut": return Browser.clipboardIsCut && root.navEnabled && !Pick.active && !QuickLook.open
         default: return naming
         }
     }

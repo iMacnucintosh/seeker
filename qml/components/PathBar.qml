@@ -12,7 +12,8 @@ Rectangle {
     implicitHeight: barHeight
     height: barHeight
     radius: barHeight / 2
-    color: editing ? Theme.popupHighest : Theme.field
+    // The toolbar's controls share the menu button's solid background (Theme.popup)
+    color: editing ? Theme.popupHighest : Theme.popup
     clip: true
     border.width: editing ? 1 : 0
     border.color: Theme.outlineVariant

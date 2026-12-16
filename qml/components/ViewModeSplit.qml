@@ -9,7 +9,7 @@ Item {
 
     property bool expanded: false
     readonly property int gap: 2
-    readonly property color pillColor: Theme.field
+    readonly property color pillColor: Theme.popup
     readonly property color inkColor: Theme.onSurface
 
     implicitHeight: 40

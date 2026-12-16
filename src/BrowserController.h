@@ -23,6 +23,8 @@ class BrowserController : public QObject {
     Q_PROPERTY(QStringList selectedPaths READ selectedPaths WRITE setSelectedPaths NOTIFY selectionChanged)
     Q_PROPERTY(bool hasClipboard READ hasClipboard NOTIFY clipboardChanged)
     Q_PROPERTY(bool clipboardIsCut READ clipboardIsCut NOTIFY clipboardChanged)
+    // Files cut and waiting to be pasted: the views draw them faded
+    Q_PROPERTY(QStringList cutPaths READ cutPaths NOTIFY clipboardChanged)
     Q_PROPERTY(QString viewMode READ viewMode WRITE setViewMode NOTIFY viewModeChanged)
     /// The order of the folder (DirModel), kept in the settings: name | size | modified
     Q_PROPERTY(QString sortKey READ sortKey NOTIFY sortChanged)
@@ -69,6 +71,7 @@ public:
     void setSelectedPaths(const QStringList &paths);
     bool hasClipboard() const { return !m_clipboard.isEmpty(); }
     bool clipboardIsCut() const { return m_clipboardCut; }
+    QStringList cutPaths() const { return m_clipboardCut ? m_clipboard : QStringList(); }
     QString viewMode() const { return m_viewMode; }
     void setViewMode(const QString &mode);
     QString sortKey() const;
@@ -114,6 +117,8 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void copySelection();
     Q_INVOKABLE void cutSelection();
+    // Esc: forget the files marked to be moved (nothing was moved yet)
+    Q_INVOKABLE void cancelCut();
     Q_INVOKABLE void paste();
     Q_INVOKABLE void trashSelection();
     /// Permanently erase everything in the trash (no undo).

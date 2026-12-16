@@ -815,6 +815,14 @@ void BrowserController::cutSelection() {
     emit clipboardChanged();
 }
 
+void BrowserController::cancelCut() {
+    if (!m_clipboardCut)
+        return;
+    m_clipboard.clear();
+    m_clipboardCut = false;
+    emit clipboardChanged();
+}
+
 QString BrowserController::uniqueDestPath(const QString &destDir, const QFileInfo &fi) const {
     QString dest = QDir(destDir).filePath(fi.fileName());
     if (!QFile::exists(dest))
