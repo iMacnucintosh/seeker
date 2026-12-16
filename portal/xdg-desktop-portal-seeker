@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -70,6 +71,70 @@ REQUEST_XML = f"""
   </interface>
 </node>
 """
+
+
+def _mime_globs() -> list[tuple[str, str]]:
+    """(mime type, glob) pairs from the shared-mime-info databases."""
+    dirs = [os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local/share")]
+    dirs += (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
+    pairs: list[tuple[str, str]] = []
+    for d in dirs:
+        try:
+            lines = (Path(d) / "mime" / "globs2").read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            parts = line.split(":")
+            if len(parts) >= 3 and not line.startswith("#"):
+                pairs.append((parts[1], parts[2]))
+    return pairs
+
+
+def _glob_extension(glob: str) -> str | None:
+    """'*.mp4' or '*.[mM][pP]4' -> 'mp4'; the last part of '*.tar.gz'; None for anything else."""
+    if not glob.startswith("*.") or len(glob) < 3:
+        return None
+    ext = re.sub(r"\[(.)(.)\]", lambda m: m.group(1) if m.group(1).lower() == m.group(2).lower() else "\0", glob[2:])
+    ext = ext.rsplit(".", 1)[-1].lower()
+    return ext if re.fullmatch(r"[a-z0-9+_-]{1,15}", ext) else None
+
+
+def filter_extensions(filters: Any, globs: list[tuple[str, str]] | None = None) -> list[str]:
+    """The file extensions the portal filters allow, or [] for no restriction.
+
+    A filter rule is (0, glob) or (1, mime type). Mime types go through shared-mime-info ('video/mp4',
+    'video/*'); anything that cannot be turned into extensions (all files, an unknown type, an odd glob)
+    means no restriction: better to let the app check than to grey out a file it accepts.
+    """
+    exts: set[str] = set()
+    try:
+        for _name, rules in filters or []:
+            for kind, pattern in rules:
+                if not isinstance(pattern, str):
+                    return []
+                if int(kind) == 1:
+                    mime = pattern.strip().lower()
+                    if mime in ("*", "*/*", "application/octet-stream"):
+                        return []
+                    if globs is None:
+                        globs = _mime_globs()
+                    prefix = mime[:-1] if mime.endswith("/*") else None
+                    found = {e for m, g in globs if (m.startswith(prefix) if prefix else m == mime)
+                             for e in [_glob_extension(g)] if e}
+                    if not found:
+                        return []
+                    exts |= found
+                    continue
+                for part in pattern.replace(";", " ").split():
+                    if part in ("*", "*.*"):
+                        return []
+                    ext = _glob_extension(part)
+                    if ext is None:
+                        return []
+                    exts.add(ext)
+    except (TypeError, ValueError):
+        return []
+    return sorted(exts)
 
 
 def find_seeker() -> str:
@@ -288,24 +353,10 @@ class Portal:
         if suggested and mode == "save":
             cmd.append(f"--pick-name={suggested}")
 
-        # Optional filters → --pick-extensions (ignore glob patterns for v1).
-        exts: list[str] = []
-        if filters:
-            try:
-                for _name, rules in filters:
-                    for rule in rules:
-                        # (uint type, string pattern) — type 0 = glob
-                        pattern = rule[1] if isinstance(rule, (list, tuple)) and len(rule) > 1 else ""
-                        if not isinstance(pattern, str):
-                            continue
-                        for part in pattern.replace(";", " ").split():
-                            part = part.strip().lstrip("*").lstrip(".")
-                            if part and part != "*" and "/" not in part and len(part) < 12:
-                                exts.append(part.lower())
-            except (TypeError, ValueError, IndexError):
-                pass
+        # Optional filters → --pick-extensions (globs and mime types; none = any file)
+        exts = filter_extensions(filters)
         if exts:
-            cmd.append("--pick-extensions=" + ",".join(sorted(set(exts))))
+            cmd.append("--pick-extensions=" + ",".join(exts))
 
         try:
             request.proc = subprocess.Popen(cmd)
