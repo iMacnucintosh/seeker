@@ -365,10 +365,19 @@ ApplicationWindow {
                         anchors.rightMargin: 12
                         spacing: 0
 
-                        Row {
+                        // Navigation buttons on one pill, with the menu button's background
+                        Rectangle {
                             Layout.alignment: Qt.AlignVCenter
                             Layout.leftMargin: 8
-                            spacing: 4
+                            implicitWidth: navRow.implicitWidth
+                            implicitHeight: 40
+                            radius: height / 2
+                            color: Theme.popup
+
+                        Row {
+                            id: navRow
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 0
 
                             IconButton {
                                 icon: "arrow_back"
@@ -390,6 +399,7 @@ ApplicationWindow {
                                 icon: "create_new_folder"
                                 onClicked: win.beginCreateFolder()
                             }
+                        }
                         }
 
                         PathBar {
