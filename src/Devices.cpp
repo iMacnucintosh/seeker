@@ -765,18 +765,18 @@ void Devices::openAddress(const QString &text) {
     GMountOperation *op = g_mount_operation_new();
     g_object_set_data(G_OBJECT(op), "seeker-generation", GINT_TO_POINTER(m_generation));
     g_signal_connect(op, "ask-password",
-                     G_CALLBACK(+[](GMountOperation *op, const char *, const char *defaultUser, const char *, GAskPasswordFlags flags,
+                     G_CALLBACK(+[](GMountOperation *mountOp, const char *, const char *defaultUser, const char *, GAskPasswordFlags flags,
                                     gpointer self) {
                          // GIO's own handler runs after this one and would answer "unhandled" while the dialog is open
-                         g_signal_stop_emission_by_name(op, "ask-password");
-                         static_cast<Devices *>(self)->onAskPassword(op, QString::fromUtf8(defaultUser ? defaultUser : ""),
+                         g_signal_stop_emission_by_name(mountOp, "ask-password");
+                         static_cast<Devices *>(self)->onAskPassword(mountOp, QString::fromUtf8(defaultUser ? defaultUser : ""),
                                                                      flags & G_ASK_PASSWORD_ANONYMOUS_SUPPORTED);
                      }),
                      this);
     // Questions (an unknown certificate…) are not answered blindly
-    g_signal_connect(op, "ask-question", G_CALLBACK(+[](GMountOperation *op, const char *, const char **, gpointer) {
-                         g_signal_stop_emission_by_name(op, "ask-question");
-                         g_mount_operation_reply(op, G_MOUNT_OPERATION_ABORTED);
+    g_signal_connect(op, "ask-question", G_CALLBACK(+[](GMountOperation *mountOp, const char *, const char **, gpointer) {
+                         g_signal_stop_emission_by_name(mountOp, "ask-question");
+                         g_mount_operation_reply(mountOp, G_MOUNT_OPERATION_ABORTED);
                      }),
                      nullptr);
 

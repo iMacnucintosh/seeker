@@ -66,9 +66,9 @@ Theme::Theme(QObject *parent)
         reload();
     });
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] {
-        const QString theme = seekerThemePath();
-        if (QFile::exists(theme) && !m_watcher.files().contains(theme))
-            m_watcher.addPath(theme);
+        const QString path = seekerThemePath();
+        if (QFile::exists(path) && !m_watcher.files().contains(path))
+            m_watcher.addPath(path);
         reload();
     });
 }
